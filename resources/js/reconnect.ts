@@ -7,6 +7,7 @@ import {
     currentSession,
     expireSession,
     forgetSession,
+    isLegacySession,
     onSessionChange,
     revokeSession,
     SessionExpiredError,
@@ -155,6 +156,11 @@ export async function reconcile(
 async function usable(session: AtpSession | null): Promise<AtpSession | null> {
     if (!session) {
         return null;
+    }
+
+    // A legacy session needs no key.
+    if (isLegacySession(session)) {
+        return session;
     }
 
     if (await getDpopKeyHandle(session.did).catch(() => null)) {

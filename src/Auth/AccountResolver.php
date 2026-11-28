@@ -28,17 +28,7 @@ class AccountResolver
      */
     public function resolve(string $did): array
     {
-        $document = Resolver::resolveDid($did, false);
-        $pds = $document->getPdsEndpoint() ?? throw new RuntimeException("{$did} names no PDS.");
-        $handle = $document->getHandle();
-
-        if ($handle !== null) {
-            try {
-                $handle = Resolver::handleToDid($handle) === $did ? $handle : null;
-            } catch (Throwable) {
-                $handle = null;
-            }
-        }
+        ['pds' => $pds, 'handle' => $handle] = $this->host($did);
 
         $server = $this->discovery->discover($pds);
         $issuer = rtrim($server->issuer, '/');
@@ -52,6 +42,31 @@ class AccountResolver
             'revocationEndpoint' => $server->revocationEndpoint,
             'handle' => $handle,
         ];
+    }
+
+    /**
+     * Where an account lives and its handle when the handle points back at the
+     * DID, without asking the PDS anything.
+     *
+     * @return array{did: string, pds: string, handle: string|null}
+     *
+     * @throws RuntimeException when the DID names no PDS
+     */
+    public function host(string $did): array
+    {
+        $document = Resolver::resolveDid($did, false);
+        $pds = $document->getPdsEndpoint() ?? throw new RuntimeException("{$did} names no PDS.");
+        $handle = $document->getHandle();
+
+        if ($handle !== null) {
+            try {
+                $handle = Resolver::handleToDid($handle) === $did ? $handle : null;
+            } catch (Throwable) {
+                $handle = null;
+            }
+        }
+
+        return ['did' => $did, 'pds' => rtrim($pds, '/'), 'handle' => $handle];
     }
 
     /**

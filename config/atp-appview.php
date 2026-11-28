@@ -108,6 +108,13 @@ return [
             // Updated from the verified handle on every sign-in. Null to skip.
             'handle_column' => 'handle',
 
+            // PDSes whose accounts sign in with a password instead of OAuth,
+            // such as https://pds.example.com, or an entryway, which covers
+            // every PDS behind it, such as https://bsky.social. The browser
+            // signs in at the account's PDS and holds the session. Add a
+            // check in code with FrontendAuth::passwordSignIn().
+            'password_hosts' => array_filter(explode(',', (string) env('ATP_APPVIEW_PASSWORD_HOSTS', ''))),
+
             // Servers offered as buttons on the login page. Sign-in starts at
             // the server, which asks for the account itself.
             'providers' => [

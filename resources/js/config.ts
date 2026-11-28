@@ -7,6 +7,7 @@
  *
  *     import * as oauth from '@/routes/atp/oauth';
  *     import * as session from '@/routes/atp/session';
+ *     import * as password from '@/routes/atp/password';
  *
  *     configureAtproto({
  *         routes: {
@@ -16,6 +17,7 @@
  *             account: oauth.account,
  *             startSession: session.store,
  *             endSession: session.destroy,
+ *             passwordAccount: password.account,
  *         },
  *         ...page.props.atproto,
  *     });
@@ -32,6 +34,9 @@ export interface AtprotoConfig {
         account: AtprotoRoute;
         startSession: AtprotoRoute;
         endSession: AtprotoRoute;
+        // Finds whether an account signs in with a password here. Needed
+        // only for signInWithPassword() and passwordAccount().
+        passwordAccount?: AtprotoRoute;
     };
     // From FrontendAuth::browserConfig() on the server.
     sessionMethod: string | null;
