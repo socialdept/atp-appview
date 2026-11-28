@@ -68,15 +68,17 @@ class FrontendAuth
     }
 
     /**
-     * Decide which accounts sign in here with a password, on top of the PDSes
+     * Decide which accounts sign in here with a password, on top of the hosts
      * listed in atp-appview.auth.frontend.password_hosts. The check gets the
-     * account's DID and its PDS, resolved from the DID document:
+     * account's DID, its PDS from the DID document, and the entryway that PDS
+     * signs its accounts in at, which is the PDS itself unless it sits behind
+     * one (Bluesky's PDSes sit behind https://bsky.social):
      *
-     *     FrontendAuth::passwordSignIn(fn (string $did, string $pds) => $pds === 'https://pds.example.com');
+     *     FrontendAuth::passwordSignIn(fn (string $did, string $pds, string $entryway) => $pds === 'https://pds.example.com');
      *
-     * Meant for a PDS the app runs itself. The browser then signs in at that
-     * PDS with the password and holds the session, as Bluesky's own app does.
-     * Pass null to remove the check.
+     * The browser then signs in at the account's PDS with the password and
+     * holds the session, as Bluesky's own app does. Pass null to remove the
+     * check.
      */
     public static function passwordSignIn(?Closure $check): void
     {
@@ -84,18 +86,20 @@ class FrontendAuth
     }
 
     /**
-     * Whether an account on this PDS signs in here with a password.
+     * Whether an account on this PDS, signing in at this entryway, signs in
+     * here with a password. A listed host matches either.
      */
-    public static function allowsPassword(string $did, string $pds): bool
+    public static function allowsPassword(string $did, string $pds, ?string $entryway = null): bool
     {
         $pds = rtrim($pds, '/');
+        $entryway = rtrim($entryway ?? $pds, '/');
         $hosts = array_map(fn (string $host) => rtrim($host, '/'), (array) config('atp-appview.auth.frontend.password_hosts', []));
 
-        if (in_array($pds, $hosts, true)) {
+        if (in_array($pds, $hosts, true) || in_array($entryway, $hosts, true)) {
             return true;
         }
 
-        return static::$passwordSignIn !== null && (bool) (static::$passwordSignIn)($did, $pds);
+        return static::$passwordSignIn !== null && (bool) (static::$passwordSignIn)($did, $pds, $entryway);
     }
 
     /**

@@ -58,7 +58,12 @@ const jwt = (expiresIn: number) =>
 const found = () =>
     json(200, {
         password: true,
-        account: { did: DID, handle: 'alice.example.social', pds: PDS },
+        account: {
+            did: DID,
+            handle: 'alice.example.social',
+            pds: PDS,
+            entryway: 'https://entryway.example',
+        },
     });
 
 const created = (access = jwt(7200), refresh = 'refresh-1') =>
@@ -101,6 +106,7 @@ describe('looking up an account', () => {
             did: DID,
             handle: 'alice.example.social',
             pds: PDS,
+            entryway: 'https://entryway.example',
         });
     });
 
@@ -127,6 +133,7 @@ describe('signing in', () => {
             password: 'secret',
         });
         expect(signedIn.authType).toBe('legacy');
+        expect(signedIn.issuer).toBe('https://entryway.example');
         expect(session.currentSession()?.tokens.refreshToken).toBe('refresh-1');
         expect(
             new Date(signedIn.tokens.expiresAt).getTime() - Date.now(),

@@ -124,16 +124,16 @@ The browser session is the source of truth. The server session can be rebuilt fr
 
 ## Password sign-in
 
-An app that runs its own PDS can let that PDS's accounts sign in with a password on the app's own form, the way Bluesky's own app signs in to its own service. Everyone else keeps signing in with OAuth.
+An app can let chosen accounts sign in with a password on its own form, the way Bluesky's own app signs in to its own service, typically the accounts on a PDS the app runs. Everyone else keeps signing in with OAuth.
 
-Name the PDSes, or decide in code. The check gets the DID and the PDS from the account's DID document, never from the handle:
+Name the hosts, or decide in code. A host is a PDS, or an entryway, which covers every PDS behind it: `https://bsky.social` covers accounts on Bluesky's PDSes. The check gets the DID, the PDS from the account's DID document, never from the handle, and the entryway that PDS signs its accounts in at, which is the PDS itself unless it sits behind one:
 
 ```dotenv
-ATP_APPVIEW_PASSWORD_HOSTS=https://pds.example.com
+ATP_APPVIEW_PASSWORD_HOSTS=https://pds.example.com,https://bsky.social
 ```
 
 ```php
-FrontendAuth::passwordSignIn(fn (string $did, string $pds) => $pds === config('services.pds.url'));
+FrontendAuth::passwordSignIn(fn (string $did, string $pds, string $entryway) => $pds === config('services.pds.url'));
 ```
 
 Then ask for the password only once the handle turns out to be on such a PDS:
@@ -156,7 +156,7 @@ try {
 
 `reason` is `AuthFactorTokenRequired`, `InvalidCredentials`, `AccountTakedown`, `RateLimited`, `NotAllowed` or `Failed`, and the error's message is written for the user.
 
-The browser signs in at the PDS itself with `com.atproto.server.createSession`, so the password never reaches the app's server. The session is a legacy one, `authType: 'legacy'` on the stored account, as atp-client names it: plain bearer tokens in the same store as OAuth sessions, refreshed at the PDS with `refreshSession` and ended with `deleteSession`. `pdsFetch()`, the records helpers, `xrpc()`, `reconcile()` and `signOut()` treat both kinds alike, and the server session starts from a service auth token as for OAuth.
+The browser signs in at the account's PDS with `com.atproto.server.createSession`, so the password never reaches the app's server. A PDS behind an entryway forwards the sign-in, the refresh and the sign-out there, and accepts the entryway's tokens, so the browser talks to the PDS either way. The stored account's `issuer` is the entryway. The session is a legacy one, `authType: 'legacy'` on the stored account, as atp-client names it: plain bearer tokens in the same store as OAuth sessions, refreshed at the PDS with `refreshSession` and ended with `deleteSession`. `pdsFetch()`, the records helpers, `xrpc()`, `reconcile()` and `signOut()` treat both kinds alike, and the server session starts from a service auth token as for OAuth.
 
 A legacy session is not bound to a key, so whoever reads the browser's storage can use its tokens. That is the same trade Bluesky's app makes. Its access token is also not limited by scopes. It can manage the account, so the app's own settings can change the email, the password or delete the account by calling those `com.atproto.server` methods with `pdsFetch()`.
 

@@ -8,15 +8,21 @@ import {
 import type { AtpSession } from './session';
 
 /**
- * Signing in with a password, for accounts on a PDS the app lets do so,
- * typically one it hosts. The browser signs in at the PDS itself and holds
- * the session like any other. The server only says whether an account may,
- * and starts its own session from a service auth token as usual.
+ * Signing in with a password, for accounts on a PDS or behind an entryway
+ * the app lets do so. The browser signs in at the account's PDS and holds
+ * the session like any other. A PDS behind an entryway forwards the
+ * sign-in, refresh and sign-out there itself, and accepts the tokens the
+ * entryway issues. The server only says whether an account may, and starts
+ * its own session from a service auth token as usual.
  */
 export interface PasswordAccount {
     did: string;
     handle: string | null;
+    // Where the account's repo lives, from its DID document.
     pds: string;
+    // Where that PDS signs its accounts in: the PDS itself, or the entryway
+    // it sits behind, such as https://bsky.social.
+    entryway: string;
 }
 
 export type PasswordSignInFailure =
@@ -135,7 +141,7 @@ export async function signInWithPassword(options: {
         did: found.did,
         handle: body.handle ?? found.handle,
         pds: found.pds,
-        issuer: found.pds,
+        issuer: found.entryway ?? found.pds,
         tokenEndpoint: '',
         revocationEndpoint: null,
         authType: 'legacy',

@@ -8,6 +8,8 @@ use SocialDept\AtpAppview\AtpAppviewServiceProvider;
 use SocialDept\AtpAppview\Auth\FrontendAuth;
 use SocialDept\AtpAppview\Tests\TestCase;
 use SocialDept\AtpClient\AtpClientServiceProvider;
+use SocialDept\AtpClient\Auth\AuthorizationServerDiscovery;
+use SocialDept\AtpClient\Data\AuthorizationServerMetadata;
 use SocialDept\AtpSupport\AtpSupportServiceProvider;
 use SocialDept\AtpSupport\Data\DidDocument;
 use SocialDept\AtpSupport\Facades\Resolver;
@@ -33,8 +35,22 @@ class PasswordSignInTest extends TestCase
         parent::tearDown();
     }
 
-    protected function knowAlice(string $pds = 'https://pds.example'): void
+    protected function knowAlice(string $pds = 'https://pds.example', ?string $entryway = null): void
     {
+        $discovery = $this->mock(AuthorizationServerDiscovery::class);
+
+        if ($entryway === null) {
+            $discovery->shouldReceive('discover')->andThrow(new RuntimeException('no metadata'));
+        } else {
+            $discovery->shouldReceive('discover')->with($pds)->andReturn(new AuthorizationServerMetadata(
+                issuer: $entryway,
+                authorizationEndpoint: "{$entryway}/oauth/authorize",
+                tokenEndpoint: "{$entryway}/oauth/token",
+                parEndpoint: "{$entryway}/oauth/par",
+                pdsEndpoint: $pds,
+            ));
+        }
+
         Resolver::shouldReceive('resolveDid')->with(self::ALICE, false)->andReturn(DidDocument::fromArray([
             'id' => self::ALICE,
             'alsoKnownAs' => ['at://alice.example.social'],
@@ -58,7 +74,7 @@ class PasswordSignInTest extends TestCase
             ->assertOk()
             ->assertExactJson([
                 'password' => true,
-                'account' => ['did' => self::ALICE, 'pds' => 'https://pds.example', 'handle' => 'alice.example.social'],
+                'account' => ['did' => self::ALICE, 'pds' => 'https://pds.example', 'handle' => 'alice.example.social', 'entryway' => 'https://pds.example'],
             ]);
     }
 
@@ -83,19 +99,39 @@ class PasswordSignInTest extends TestCase
             ->assertExactJson(['password' => false]);
     }
 
-    public function test_the_check_decides_from_the_did_and_the_pds(): void
+    public function test_a_listed_entryway_covers_the_pdses_behind_it(): void
+    {
+        config()->set('atp-appview.auth.frontend.password_hosts', ['https://bsky.social']);
+        $this->knowAlice('https://morel.us-east.host.bsky.network', 'https://bsky.social/');
+
+        $this->postJson('/password/account', ['identifier' => 'alice.example.social'])
+            ->assertOk()
+            ->assertJsonPath('password', true)
+            ->assertJsonPath('account.pds', 'https://morel.us-east.host.bsky.network')
+            ->assertJsonPath('account.entryway', 'https://bsky.social');
+    }
+
+    public function test_the_check_decides_from_the_did_the_pds_and_the_entryway(): void
     {
         $seen = null;
-        FrontendAuth::passwordSignIn(function (string $did, string $pds) use (&$seen) {
-            $seen = [$did, $pds];
+        FrontendAuth::passwordSignIn(function (string $did, string $pds, string $entryway) use (&$seen) {
+            $seen = [$did, $pds, $entryway];
 
             return true;
         });
-        $this->knowAlice();
+        $this->knowAlice('https://morel.us-east.host.bsky.network', 'https://bsky.social');
 
         $this->postJson('/password/account', ['identifier' => 'alice.example.social'])->assertJsonPath('password', true);
 
-        $this->assertSame([self::ALICE, 'https://pds.example'], $seen);
+        $this->assertSame([self::ALICE, 'https://morel.us-east.host.bsky.network', 'https://bsky.social'], $seen);
+    }
+
+    public function test_a_two_argument_check_still_works(): void
+    {
+        FrontendAuth::passwordSignIn(fn (string $did, string $pds) => $pds === 'https://pds.example');
+        $this->knowAlice();
+
+        $this->postJson('/password/account', ['identifier' => 'alice.example.social'])->assertJsonPath('password', true);
     }
 
     public function test_nothing_signs_in_with_a_password_by_default(): void
