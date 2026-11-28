@@ -1,8 +1,9 @@
 /**
  * Frontend-mode atproto sessions for apps on socialdept/atp-appview.
  *
- * The browser holds the OAuth tokens and a non-extractable DPoP key, and
- * the server keeps an ordinary session it can rebuild from them at any time.
+ * The browser holds the tokens, OAuth with a non-extractable DPoP key or a
+ * legacy session, and the server keeps an ordinary session it can rebuild
+ * from them at any time.
  */
 export { configureAtproto } from './config';
 export type { AtprotoConfig, AtprotoRoute } from './config';
@@ -17,11 +18,19 @@ export {
 export type { SignIn } from './oauth';
 
 export {
+    passwordAccount,
+    PasswordSignInError,
+    signInWithPassword,
+} from './password';
+export type { PasswordAccount, PasswordSignInFailure } from './password';
+
+export {
     account,
     activeDid,
     currentAccount,
     currentSession,
     freshSession,
+    isLegacySession,
     onSessionChange,
     pdsFetch,
     SessionExpiredError,

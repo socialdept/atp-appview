@@ -6,11 +6,16 @@ import { storageName } from './config';
 import { vouchFor } from './server-session';
 
 /**
- * Frontend-mode sessions: the OAuth tokens live in the browser, per DID.
+ * Frontend-mode sessions: the tokens live in the browser, per DID.
  *
- * The tokens are in localStorage, but they are DPoP-bound: every use needs a
- * proof signed with the account's non-extractable key in IndexedDB, so the
+ * OAuth tokens are in localStorage, but they are DPoP-bound: every use needs
+ * a proof signed with the account's non-extractable key in IndexedDB, so the
  * tokens alone are worth nothing to whoever reads them.
+ *
+ * Legacy sessions, for accounts on a PDS the app lets sign in with a
+ * password, are plain bearer tokens from com.atproto.server.createSession.
+ * They sit in the same store and are used and refreshed against the PDS
+ * directly, the way Bluesky's own app keeps its sessions.
  *
  * An account whose tokens die stays in the store without them, so its handle
  * is at hand to sign it back in. Every tab shares the store: refreshes run
@@ -31,6 +36,9 @@ export interface AtpAccount {
     tokenEndpoint: string;
     revocationEndpoint: string | null;
     tokens: AtpTokens | null;
+    // How the account signed in, named as atp-client's AuthType. Absent
+    // means OAuth.
+    authType?: 'oauth' | 'legacy';
 }
 
 export type AtpSession = AtpAccount & { tokens: AtpTokens };
@@ -80,6 +88,18 @@ const DEAD_GRANT_ERRORS = [
     'invalid_client',
     'unauthorized_client',
 ];
+
+// The same for a legacy session's refreshSession.
+const DEAD_LEGACY_SESSION_ERRORS = [
+    'ExpiredToken',
+    'InvalidToken',
+    'AuthenticationRequired',
+    'AccountTakedown',
+];
+
+export function isLegacySession(account: AtpAccount | null): boolean {
+    return account?.authType === 'legacy';
+}
 
 function readAccounts(): Record<string, AtpAccount> {
     try {
@@ -287,6 +307,10 @@ function refreshUnless(
 }
 
 async function refresh(session: AtpSession): Promise<AtpSession> {
+    if (isLegacySession(session)) {
+        return refreshLegacy(session);
+    }
+
     const key = await getDpopKeyHandle(session.did).catch(() => null);
 
     if (!key) {
@@ -357,6 +381,104 @@ async function refresh(session: AtpSession): Promise<AtpSession> {
 }
 
 /**
+ * Refresh a legacy session at its PDS. The PDS rotates the refresh token,
+ * and keeps the old one working for a grace period, so a tab that refreshes
+ * with a token another tab already spent gets the same answer.
+ */
+async function refreshLegacy(session: AtpSession): Promise<AtpSession> {
+    let response: Response;
+
+    try {
+        response = await fetch(
+            `${session.pds}/xrpc/com.atproto.server.refreshSession`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${session.tokens.refreshToken}`,
+                },
+            },
+        );
+    } catch {
+        throw new TransientSessionError();
+    }
+
+    if (response.ok) {
+        const data = await response.json();
+        const refreshed: AtpSession = {
+            ...session,
+            handle: data.handle ?? session.handle,
+            tokens: legacyTokens(data),
+        };
+
+        writeAccount(refreshed.did, refreshed);
+        announce({ type: 'updated', did: refreshed.did });
+
+        return refreshed;
+    }
+
+    const body = await response.json().catch(() => null);
+
+    if (!DEAD_LEGACY_SESSION_ERRORS.includes(body?.error)) {
+        throw new TransientSessionError();
+    }
+
+    const latest = account(session.did);
+
+    if (
+        latest?.tokens &&
+        latest.tokens.refreshToken !== session.tokens.refreshToken
+    ) {
+        return latest as AtpSession;
+    }
+
+    await expireSession(session.did, body.error);
+    throw new SessionExpiredError(session.did, body.error);
+}
+
+/**
+ * The tokens of a createSession or refreshSession answer. The access token's
+ * own expiry is the only one the PDS gives.
+ */
+export function legacyTokens(data: {
+    accessJwt: string;
+    refreshJwt: string;
+}): AtpTokens {
+    return {
+        accessToken: data.accessJwt,
+        refreshToken: data.refreshJwt,
+        expiresAt: new Date(
+            jwtExpiry(data.accessJwt) ?? Date.now() + 5 * 60_000,
+        ).toISOString(),
+        scope: [],
+    };
+}
+
+function jwtExpiry(jwt: string): number | null {
+    try {
+        const payload = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const exp = JSON.parse(atob(payload)).exp;
+
+        return typeof exp === 'number' ? exp * 1000 : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * A request with a legacy session's bearer token.
+ */
+function bearerFetch(
+    url: string,
+    init: RequestInit,
+    accessToken: string,
+): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${accessToken}`);
+
+    return fetch(url, { ...init, headers });
+}
+
+/**
  * A client assertion for refreshing. The server signs one only for the
  * issuer of whoever its own session says is signed in, so a server session
  * that ended or moved to another account refuses. While the access token
@@ -397,6 +519,16 @@ async function assertionFor(
  */
 export async function startServerSession(did: string): Promise<void> {
     const session = await freshSession(did);
+
+    if (isLegacySession(session)) {
+        await vouchFor(
+            { did, pds: session.pds, accessToken: session.tokens.accessToken },
+            null,
+        );
+
+        return;
+    }
+
     const key = await getDpopKeyHandle(did).catch(() => null);
 
     if (!key) {
@@ -414,8 +546,18 @@ export async function startServerSession(did: string): Promise<void> {
  * Whether a PDS refused the access token itself, as opposed to the request.
  */
 async function rejectsToken(response: Response): Promise<boolean> {
-    if (response.status !== 401) {
+    // A legacy session's expired token is a 400 ExpiredToken, not a 401.
+    if (response.status !== 401 && response.status !== 400) {
         return false;
+    }
+
+    if (response.status === 400) {
+        const body = await response
+            .clone()
+            .json()
+            .catch(() => null);
+
+        return ['ExpiredToken', 'InvalidToken'].includes(body?.error);
     }
 
     if (
@@ -437,10 +579,10 @@ async function rejectsToken(response: Response): Promise<boolean> {
 }
 
 /**
- * A request to the account's own PDS with a DPoP-bound access token. A
- * rejected token is refreshed and the request sent once more. When the
- * session is dead it throws SessionExpiredError, and the request has not
- * taken effect.
+ * A request to the account's own PDS with its access token: DPoP-bound for
+ * OAuth, a bearer token for a legacy session. A rejected token is
+ * refreshed and the request sent once more. When the session is dead it
+ * throws SessionExpiredError, and the request has not taken effect.
  */
 export async function pdsFetch(
     did: string,
@@ -448,20 +590,23 @@ export async function pdsFetch(
     init: RequestInit = {},
 ): Promise<Response> {
     const session = await freshSession(did);
-    const key = await getDpopKeyHandle(did).catch(() => null);
+    const url = `${session.pds}${path}`;
+    let send: (accessToken: string) => Promise<Response>;
 
-    if (!key) {
-        await expireSession(did, 'key-missing');
-        throw new SessionExpiredError(did, 'key-missing');
+    if (isLegacySession(session)) {
+        send = (accessToken) => bearerFetch(url, init, accessToken);
+    } else {
+        const key = await getDpopKeyHandle(did).catch(() => null);
+
+        if (!key) {
+            await expireSession(did, 'key-missing');
+            throw new SessionExpiredError(did, 'key-missing');
+        }
+
+        send = (accessToken) => dpopFetch(url, init, key, accessToken);
     }
 
-    const url = `${session.pds}${path}`;
-    const response = await dpopFetch(
-        url,
-        init,
-        key,
-        session.tokens.accessToken,
-    );
+    const response = await send(session.tokens.accessToken);
 
     // A streamed body has been spent and cannot be sent again.
     if (
@@ -475,12 +620,7 @@ export async function pdsFetch(
         did,
         session.tokens.accessToken,
     );
-    const retried = await dpopFetch(
-        url,
-        init,
-        key,
-        refreshed.tokens.accessToken,
-    );
+    const retried = await send(refreshed.tokens.accessToken);
 
     if (await rejectsToken(retried)) {
         await expireSession(did, 'token-rejected');
@@ -495,6 +635,21 @@ export async function pdsFetch(
  * it can. Signing out must not wait on a server that is down.
  */
 export async function revokeSession(session: AtpSession): Promise<void> {
+    if (isLegacySession(session)) {
+        try {
+            await fetch(`${session.pds}/xrpc/com.atproto.server.deleteSession`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${session.tokens.refreshToken}`,
+                },
+            });
+        } catch {
+            // The tokens are forgotten here either way.
+        }
+
+        return;
+    }
+
     if (!session.revocationEndpoint) {
         return;
     }

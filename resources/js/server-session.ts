@@ -16,7 +16,8 @@ import { config } from './config';
  */
 export async function vouchFor(
     session: { did: string; pds: string; accessToken: string },
-    key: DPoPKeyHandle,
+    // Null for a legacy session, whose token is a plain bearer token.
+    key: DPoPKeyHandle | null,
 ): Promise<void> {
     const { sessionMethod, audience, routes } = config();
 
@@ -35,12 +36,12 @@ export async function vouchFor(
         exp: String(Math.floor(Date.now() / 1000) + 60),
     });
 
-    const minted = await dpopFetch(
-        `${session.pds}/xrpc/com.atproto.server.getServiceAuth?${query}`,
-        {},
-        key,
-        session.accessToken,
-    );
+    const url = `${session.pds}/xrpc/com.atproto.server.getServiceAuth?${query}`;
+    const minted = key
+        ? await dpopFetch(url, {}, key, session.accessToken)
+        : await fetch(url, {
+              headers: { Authorization: `Bearer ${session.accessToken}` },
+          });
 
     if (!minted.ok) {
         throw new Error('Your PDS would not vouch for you.');

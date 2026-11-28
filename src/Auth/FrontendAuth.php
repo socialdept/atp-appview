@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Routing\Router;
 use SocialDept\AtpAppview\Features\Realtime as RealtimeFeature;
 use SocialDept\AtpAppview\Http\Controllers\Auth\OAuthController;
+use SocialDept\AtpAppview\Http\Controllers\Auth\PasswordController;
 use SocialDept\AtpAppview\Http\Controllers\Auth\SessionController;
 use SocialDept\AtpAppview\Http\Controllers\Auth\SignInViewController;
 use SocialDept\AtpAppview\Xrpc\ServiceIdentity;
@@ -19,6 +20,8 @@ class FrontendAuth
     protected static ?Closure $loginView = null;
 
     protected static ?Closure $completeView = null;
+
+    protected static ?Closure $passwordSignIn = null;
 
     public function __construct(protected Router $router)
     {
@@ -62,6 +65,45 @@ class FrontendAuth
     {
         static::$loginView = null;
         static::$completeView = null;
+    }
+
+    /**
+     * Decide which accounts sign in here with a password, on top of the PDSes
+     * listed in atp-appview.auth.frontend.password_hosts. The check gets the
+     * account's DID and its PDS, resolved from the DID document:
+     *
+     *     FrontendAuth::passwordSignIn(fn (string $did, string $pds) => $pds === 'https://pds.example.com');
+     *
+     * Meant for a PDS the app runs itself. The browser then signs in at that
+     * PDS with the password and holds the session, as Bluesky's own app does.
+     * Pass null to remove the check.
+     */
+    public static function passwordSignIn(?Closure $check): void
+    {
+        static::$passwordSignIn = $check;
+    }
+
+    /**
+     * Whether an account on this PDS signs in here with a password.
+     */
+    public static function allowsPassword(string $did, string $pds): bool
+    {
+        $pds = rtrim($pds, '/');
+        $hosts = array_map(fn (string $host) => rtrim($host, '/'), (array) config('atp-appview.auth.frontend.password_hosts', []));
+
+        if (in_array($pds, $hosts, true)) {
+            return true;
+        }
+
+        return static::$passwordSignIn !== null && (bool) (static::$passwordSignIn)($did, $pds);
+    }
+
+    /**
+     * @internal
+     */
+    public static function flushPasswordSignIn(): void
+    {
+        static::$passwordSignIn = null;
     }
 
     public static function enabled(): bool
@@ -124,6 +166,7 @@ class FrontendAuth
                 $router->get('oauth/callback', [OAuthController::class, 'callback'])->name('oauth.callback');
                 $router->post('oauth/flow', [OAuthController::class, 'flow'])->middleware('throttle:20,1')->name('oauth.flow');
                 $router->get('oauth/account', [OAuthController::class, 'account'])->middleware('throttle:30,1')->name('oauth.account');
+                $router->post('password/account', [PasswordController::class, 'account'])->middleware('throttle:30,1')->name('password.account');
                 $router->post('session', [SessionController::class, 'store'])->middleware('throttle:20,1')->name('session.store');
                 $router->delete('session', [SessionController::class, 'destroy'])->name('session.destroy');
             });

@@ -35,6 +35,7 @@ ATP_SERVICE_AUTH_AUDIENCE=did:web:example.com
 | `GET /oauth/account` | `atp.oauth.account` | Resolve an account's PDS, issuer and verified handle |
 | `POST /session` | `atp.session.store` | Start a session from a service auth token |
 | `DELETE /session` | `atp.session.destroy` | End the session, for the browser's `signOut()` |
+| `POST /password/account` | `atp.password.account` | Say whether an account signs in with a password, see [Password sign-in](#password-sign-in) |
 
 Two pages sit around sign-in: the login page and the page the callback finishes on, which runs `handleCallback()`. Give the package a callback for each and it serves them as `login` (guests only) and `login/complete`, returning whatever the callback returns. The package needs no view layer, so Inertia stays your dependency, not this package's:
 
@@ -79,6 +80,7 @@ Configure it with the package's routes, as Wayfinder helpers or anything with a 
 ```ts
 import { configureAtproto, reconcile, syncSessions } from '@socialdept/atp-appview';
 import * as oauth from '@/routes/atp/oauth';
+import * as password from '@/routes/atp/password';
 import * as session from '@/routes/atp/session';
 
 configureAtproto({
@@ -89,6 +91,7 @@ configureAtproto({
         account: oauth.account,
         startSession: session.store,
         endSession: session.destroy,
+        passwordAccount: password.account, // only for password sign-in
     },
     ...page.props.atproto,
 });
@@ -101,7 +104,8 @@ await reconcile(page.props.auth.user);
 | `signIn({ provider } \| { handle } \| { did }, returnTo?)` | Leave for the authorization server |
 | `signInPopup(did)` | Sign a known account back in through a popup, leaving the page as it is. Call it straight from a click |
 | `handleCallback()` | On the complete page: exchange the code, check the account, store the session, start a server session |
-| `pdsFetch(did, path, init)` | A request to the account's own PDS with DPoP, retried once after a rejected token |
+| `pdsFetch(did, path, init)` | A request to the account's own PDS with DPoP, or the bearer token of a legacy session, retried once after a rejected token |
+| `passwordAccount(identifier)`, `signInWithPassword(options)` | Password sign-in for accounts on a PDS the app allows, see [Password sign-in](#password-sign-in) |
 | `withSession(action)` | Run an action, and if the session turns out dead, wait for the user to sign back in and run it once more |
 | `reconcile(user)`, `syncSessions(options)` | Keep the server session in step with the browser's |
 | `reconnectState()`, `onReconnectChange(listener)` | Whether to offer or ask for a sign-in, for a banner or a dialog |
@@ -117,6 +121,46 @@ The browser session is the source of truth. The server session can be rebuilt fr
 - **A server session that ended** is rebuilt from the browser's while its access token still works. Otherwise the page offers to reconnect.
 - **An action that hits a dead session** is not lost. `withSession()` raises a dialog, the user signs back in through a popup, and the action runs again. It only retries a request that never took effect.
 - **Signing back in** prepares with the account's DID, and the browser refuses a sign-in that lands on another account.
+
+## Password sign-in
+
+An app that runs its own PDS can let that PDS's accounts sign in with a password on the app's own form, the way Bluesky's own app signs in to its own service. Everyone else keeps signing in with OAuth.
+
+Name the PDSes, or decide in code. The check gets the DID and the PDS from the account's DID document, never from the handle:
+
+```dotenv
+ATP_APPVIEW_PASSWORD_HOSTS=https://pds.example.com
+```
+
+```php
+FrontendAuth::passwordSignIn(fn (string $did, string $pds) => $pds === config('services.pds.url'));
+```
+
+Then ask for the password only once the handle turns out to be on such a PDS:
+
+```ts
+import { passwordAccount, PasswordSignInError, signIn, signInWithPassword } from '@socialdept/atp-appview';
+
+if (!(await passwordAccount(handle))) {
+    return signIn({ handle });
+}
+
+try {
+    await signInWithPassword({ identifier: handle, password, authFactorToken: code });
+} catch (e) {
+    if (e instanceof PasswordSignInError && e.reason === 'AuthFactorTokenRequired') {
+        // The PDS emailed a code: ask for it and sign in again with it.
+    }
+}
+```
+
+`reason` is `AuthFactorTokenRequired`, `InvalidCredentials`, `AccountTakedown`, `RateLimited`, `NotAllowed` or `Failed`, and the error's message is written for the user.
+
+The browser signs in at the PDS itself with `com.atproto.server.createSession`, so the password never reaches the app's server. The session is a legacy one, `authType: 'legacy'` on the stored account, as atp-client names it: plain bearer tokens in the same store as OAuth sessions, refreshed at the PDS with `refreshSession` and ended with `deleteSession`. `pdsFetch()`, the records helpers, `xrpc()`, `reconcile()` and `signOut()` treat both kinds alike, and the server session starts from a service auth token as for OAuth.
+
+A legacy session is not bound to a key, so whoever reads the browser's storage can use its tokens. That is the same trade Bluesky's app makes. Its access token is also not limited by scopes. It can manage the account, so the app's own settings can change the email, the password or delete the account by calling those `com.atproto.server` methods with `pdsFetch()`.
+
+Signing in by email is not supported, since the server finds the PDS from a handle or a DID.
 
 ## Signing out
 
