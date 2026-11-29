@@ -1,7 +1,5 @@
 # Installation
 
-Part of the [atp-appview docs](../introduction.md#documentation). Installing the package, its config and the database.
-
 ## Installing
 
 ```bash
