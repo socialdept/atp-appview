@@ -7,6 +7,7 @@ use SocialDept\AtpAppview\Features\AppView;
 use SocialDept\AtpAppview\Features\Claims;
 use SocialDept\AtpAppview\Features\Feeds;
 use SocialDept\AtpAppview\Features\Graph;
+use SocialDept\AtpAppview\Features\Hosting;
 use SocialDept\AtpAppview\Features\Moderation;
 use SocialDept\AtpAppview\Features\Notifications;
 use SocialDept\AtpAppview\Features\Realtime;
@@ -126,6 +127,17 @@ class Features
     public static function spaces(array $options = []): string
     {
         return static::feature(Spaces::class, $options);
+    }
+
+    /**
+     * Hosting the app's own users' accounts on a PDS it runs: sign-up and
+     * invites, request hooks, events, labels and moderation.
+     *
+     * @param  array<string, mixed>  $options  Over atp-appview.hosting
+     */
+    public static function hosting(array $options = []): string
+    {
+        return static::feature(Hosting::class, $options);
     }
 
     /**
