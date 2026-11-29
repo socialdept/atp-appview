@@ -58,11 +58,14 @@ class AtpGuard implements Guard
      * accepted when it is given, since without it the token's `lxm` binding
      * could not be checked.
      *
+     * With `$gated` false, an account the invite gate keeps out is returned
+     * as it is, for methods on Auth::Identified. A banned account is not.
+     *
      * @throws ServiceAuthException When a bearer token is present but invalid
      */
-    public function viewer(?string $method = null): ?Viewer
+    public function viewer(?string $method = null, bool $gated = true): ?Viewer
     {
-        $key = $method ?? '';
+        $key = ($method ?? '').($gated ? '' : '#ungated');
 
         if (array_key_exists($key, $this->resolved)) {
             return $this->resolved[$key];
@@ -80,8 +83,9 @@ class AtpGuard implements Guard
             $viewer = null;
         }
 
-        // Behind the invite gate, an account without access is nobody here too.
-        if ($viewer !== null && ! $viewer->isService() && app()->bound('db') && ! app(Invites::class)->admits($viewer->did)) {
+        // Behind the invite gate, an account without access is nobody here too,
+        // unless the caller asked for it as it is, for Auth::Identified.
+        if ($gated && $viewer !== null && ! $viewer->isService() && app()->bound('db') && ! app(Invites::class)->admits($viewer->did)) {
             $viewer = null;
         }
 

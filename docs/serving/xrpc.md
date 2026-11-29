@@ -24,7 +24,16 @@ class GetTimeline
 
 Handlers live in `app/Http/Xrpc` beside your controllers, since they handle incoming requests the same way, and are discovered there automatically. `atp-appview.xrpc.handlers` registers others, and `php artisan appview:routes` lists them.
 
-- **Auth.** `Auth::Required` refuses anonymous requests, `Auth::Optional` (the default) resolves the viewer when there is one, and `Auth::None` skips the guard. Required and optional routes bind service auth tokens to the method's NSID.
+- **Auth.** Each method takes one of four levels. Every level but `None` binds service auth tokens to the method's NSID.
+
+  | Level | Anonymous callers | Banned accounts | Accounts the [invite gate](../getting-started/invites.md) keeps out |
+  |---|---|---|---|
+  | `Auth::Required` | refused | refused | refused |
+  | `Auth::Identified` | refused | refused | served |
+  | `Auth::Optional` (the default) | served, with no viewer | served, with no viewer | served, with no viewer |
+  | `Auth::None` | served, the guard is skipped | served | served |
+
+  `Identified` is for methods meant for accounts that are not let in yet, such as redeeming an invite code.
 - **Parameters** are read from the raw query string and cast to the lexicon's types, so `limit=25` arrives as `25` and a repeated `uris=a&uris=b` as an array. They are then validated against the lexicon's constraints.
 - **Input.** A procedure's JSON body is validated against its lexicon's input schema and available as `$request->input()`.
 - **Responses.** Return an array, `Arrayable`, `JsonSerializable`, `Responsable` or `Response`, or null for an empty 200. Throw `XrpcException` for an XRPC error such as `{"error": "NotFound", "message": "..."}`. Invalid parameters or input answer `InvalidRequest`.

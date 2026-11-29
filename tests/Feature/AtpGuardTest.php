@@ -37,7 +37,7 @@ class AtpGuardTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [AtpClientServiceProvider::class, AtpAppviewServiceProvider::class];
+        return [\SocialDept\AtpSchema\SchemaServiceProvider::class, AtpClientServiceProvider::class, AtpAppviewServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void
@@ -46,6 +46,11 @@ class AtpGuardTest extends TestCase
         $app['config']->set('auth.providers.users.model', GuardTestUser::class);
         $app['config']->set('auth.guards.atp', ['driver' => 'atp', 'provider' => 'users', 'session_guard' => 'web']);
         $app['config']->set('atp-client.service_auth.audience', self::AUDIENCE);
+        $app['config']->set('atp-appview.auth.invites.xrpc', [
+            'get_codes' => 'com.example.invite.getCodes',
+            'redeem' => 'com.example.invite.redeemCode',
+            'get_access' => 'com.example.invite.getAccess',
+        ]);
     }
 
     protected function setUp(): void
@@ -125,6 +130,54 @@ class AtpGuardTest extends TestCase
 
         $this->actingAs($user, 'web')->getJson('/dashboard')->assertUnauthorized();
         $this->bearing($this->mint())->getJson('/xrpc/'.self::METHOD)->assertUnauthorized();
+    }
+
+    public function test_an_account_the_gate_keeps_out_can_redeem_a_code_and_read_its_access(): void
+    {
+        $this->behindTheInviteGate();
+        $invites = app(\SocialDept\AtpAppview\Invites\Invites::class);
+        $code = $invites->give('did:plc:inviter')->first()->code;
+        $invites->turnedAway(self::CALLER);
+
+        $this->bearing($this->mint(method: 'com.example.invite.getAccess'))->getJson('/xrpc/com.example.invite.getAccess')
+            ->assertOk()->assertExactJson(['gated' => true, 'state' => 'waiting', 'invitesAllowed' => false]);
+        $this->bearing($this->mint(method: 'com.example.invite.getCodes'))->getJson('/xrpc/com.example.invite.getCodes')->assertUnauthorized();
+
+        $this->bearing($this->mint(method: 'com.example.invite.redeemCode'))->postJson('/xrpc/com.example.invite.redeemCode', ['code' => 'nope'])
+            ->assertStatus(400)->assertJsonPath('error', 'InvalidInviteCode');
+        $this->bearing($this->mint(method: 'com.example.invite.redeemCode'))->postJson('/xrpc/com.example.invite.redeemCode', ['code' => $code])
+            ->assertOk()->assertExactJson(['state' => 'admitted', 'via' => 'invite']);
+
+        $this->bearing($this->mint(method: 'com.example.invite.getAccess'))->getJson('/xrpc/com.example.invite.getAccess')
+            ->assertOk()->assertJsonPath('state', 'admitted')->assertJsonPath('invitedBy', 'did:plc:inviter')->assertJsonPath('invitesAllowed', true);
+    }
+
+    public function test_an_account_let_in_lists_its_codes_with_their_uses(): void
+    {
+        $this->behindTheInviteGate();
+        $invites = app(\SocialDept\AtpAppview\Invites\Invites::class);
+        $invites->admit(self::CALLER);
+        $given = $invites->give(self::CALLER, count: 2, uses: 2);
+        $invites->redeem($given->first()->code, 'did:plc:bob');
+        $user = GuardTestUser::create(['did' => self::CALLER]);
+
+        $codes = $this->actingAs($user, 'web')->getJson('/xrpc/com.example.invite.getCodes')->assertOk()->json('codes');
+
+        $this->assertCount(2, $codes);
+        $this->assertSame(['code' => $given->first()->code, 'source' => 'gift', 'available' => 1, 'maxUses' => 2], array_intersect_key($codes[0], array_flip(['code', 'source', 'available', 'maxUses'])));
+        $this->assertSame('did:plc:bob', $codes[0]['uses'][0]['usedBy']);
+        $this->assertSame([], $codes[1]['uses']);
+    }
+
+    public function test_identified_methods_still_refuse_anonymous_and_banned_callers(): void
+    {
+        $this->behindTheInviteGate();
+
+        $this->postJson('/xrpc/com.example.invite.redeemCode', ['code' => 'x'])->assertUnauthorized();
+        $this->getJson('/xrpc/com.example.invite.getAccess')->assertUnauthorized();
+
+        app(\SocialDept\AtpAppview\Moderation\AccountActions::class)->ban(self::CALLER, 'spam');
+        $this->bearing($this->mint(method: 'com.example.invite.getAccess'))->getJson('/xrpc/com.example.invite.getAccess')->assertUnauthorized();
     }
 
     protected function behindTheInviteGate(): void

@@ -10,6 +10,13 @@ enum Auth: string
     /** Refuse anonymous requests with AuthenticationRequired. */
     case Required = 'required';
 
+    /**
+     * Refuse anonymous requests like Required, but let in an account the
+     * invite gate keeps out, for methods meant for those accounts, such as
+     * redeeming a code. Banned accounts are still refused.
+     */
+    case Identified = 'identified';
+
     /** Resolve the viewer when there is one, and serve anonymous requests too. */
     case Optional = 'optional';
 

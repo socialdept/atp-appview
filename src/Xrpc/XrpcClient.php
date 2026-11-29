@@ -132,7 +132,7 @@ class XrpcClient
             throw XrpcException::invalidRequest("{$nsid} is a {$method->type}, not a {$type}.");
         }
 
-        if ($method->auth === Auth::Required && $this->viewer === null) {
+        if (in_array($method->auth, [Auth::Required, Auth::Identified], true) && $this->viewer === null) {
             throw new XrpcException('AuthenticationRequired', 'Authentication required.', 401);
         }
 
