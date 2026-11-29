@@ -1,4 +1,4 @@
-# Moderation
+# Moderation on the PDS
 
 ```php
 use SocialDept\AtpAppview\Facades\Host;
@@ -38,7 +38,7 @@ And described before it is taken:
 
 A record takedown names one version of the record: the CID given, the one the log used last, or the current one from the PDS. A taken-down record is hidden from `getRecord`, so its restore uses the CID from the log.
 
-Not every driver can do every action. `Host::capabilities()->supports(Action::TakedownRecord)` says whether it can, and calling one it cannot throws `UnsupportedAction`. See [Drivers](drivers.md).
+Not every driver can do every action. `Host::capabilities()->supports(Action::TakedownRecord)` says whether it can, and calling one it cannot throws `UnsupportedAction`. See [Drivers](../hosting/drivers.md).
 
 ## The log
 

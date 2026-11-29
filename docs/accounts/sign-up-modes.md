@@ -33,4 +33,4 @@ Refusals throw `SocialDept\AtpAppview\Hosting\Exceptions\SignUpRefused`, whose m
 
 Only `open` changes the PDS's own settings, since the PDS stops asking for invite codes. Switching to or from `open` needs a restart with `appview:host:serve`. Switching between the other three takes effect immediately.
 
-With the proxy in place, the [`InviteGating` hook](hooks.md#invitegating) applies the mode on `createAccount` before the PDS sees it.
+With the proxy in place, the [`InviteGating` hook](../pds/hooks.md#invitegating) applies the mode on `createAccount` before the PDS sees it.

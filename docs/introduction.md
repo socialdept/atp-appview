@@ -2,7 +2,7 @@
 
 **ATP AppView** turns a Laravel application into an AT Protocol AppView:
 
-- **Ingest:** sync any set of collections from the network through Tap or Tab, in batches, without flooding the app during backfill.
+- **Ingest:** sync any set of collections from the network through Tap or Tab, in batches, without flooding the app during backfill, or from Jetstream.
 - **Index:** keep every ingested record in the application's own database, queryable through Eloquent.
 - **Retention:** opt in to keeping the index small: LZ4 compression for stored records on Postgres, pruning old tombstones, collections kept only while recent, and cold records whose bodies are fetched again when read.
 - **XRPC:** serve queries and procedures generated from lexicons, with custom handlers where the default is not enough.
@@ -63,5 +63,7 @@ Start with [Installation](getting-started/installation.md), then [Features](gett
 - **[Serving](serving/README.md)**: [XRPC](serving/xrpc.md), [Hydrated views](serving/views.md), [Feeds](serving/feeds.md), [Search](serving/search.md)
 - **[Social](social/README.md)**: [Social graph](social/social-graph.md), [Notifications](social/notifications.md), [Realtime](social/realtime.md)
 - **[Trust](trust/README.md)**: [Moderation](trust/moderation.md), [Standing](trust/standing.md), [Claims](trust/claims.md), [Invites](trust/invites.md)
-- **[Hosting](hosting/README.md)**: [Running the PDS](hosting/running-the-pds.md), [The web server](hosting/web-server.md), [Sign-up modes](hosting/sign-up-modes.md), [Signing up](hosting/signing-up.md), [Invites and claims](hosting/invites.md), [Password sign-in](hosting/password-sign-in.md), [Built-in hooks](hosting/hooks.md), [Writing hooks](hosting/writing-hooks.md), [Events](hosting/events.md), [Event reference](hosting/event-reference.md), [Moderation](hosting/moderation.md), [Moderation rules](hosting/moderation-rules.md), [Labels](hosting/labels.md), [Drivers](hosting/drivers.md)
+- **[Hosting](hosting/README.md)**: [Running the PDS](hosting/running-the-pds.md), [The web server](hosting/web-server.md), [Drivers](hosting/drivers.md)
+- **[Hosted accounts](accounts/README.md)**: [Sign-up modes](accounts/sign-up-modes.md), [Signing up](accounts/signing-up.md), [Invites and claims](accounts/invites.md), [Password sign-in](accounts/password-sign-in.md)
+- **[PDS hooks and events](pds/README.md)**: [Built-in hooks](pds/hooks.md), [Writing hooks](pds/writing-hooks.md), [Events](pds/events.md), [Event reference](pds/event-reference.md), [Moderation on the PDS](pds/moderation.md), [Moderation rules](pds/moderation-rules.md), [Labels](pds/labels.md)
 - **[Spaces](spaces.md)**: A copy of the permissioned spaces the app follows, synced from each member's PDS, kept apart from the public index, and read only by viewers the space lets in.

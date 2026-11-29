@@ -32,6 +32,6 @@ With that session the app's own pages manage the account at the PDS, through atp
 | Email second factor | `updateEmail` with `emailAuthFactor` |
 | Change the handle | `updateHandle` |
 
-The hooks still run on these: [`ReservedHandles`](hooks.md#reservedhandles) on `updateHandle`, [`BlockDisposableEmail`](hooks.md#blockdisposableemail) on `updateEmail`, and the [account events](events.md#from-the-proxy) on `updateHandle` and `deleteAccount`.
+The hooks still run on these: [`ReservedHandles`](../pds/hooks.md#reservedhandles) on `updateHandle`, [`BlockDisposableEmail`](../pds/hooks.md#blockdisposableemail) on `updateEmail`, and the [account events](../pds/events.md#from-the-proxy) on `updateHandle` and `deleteAccount`.
 
 Other apps still sign these accounts in through the PDS's own OAuth pages, with the same password.

@@ -9,7 +9,7 @@ ATP_APPVIEW_TACK_URL=http://localhost:2490
 ATP_APPVIEW_TACK_PASSWORD=...                # Tack's TACK_ADMIN_PASSWORD
 ```
 
-Point Tack's `TACK_WEBHOOK_URL` at `/atp-appview/tack` (`labels.webhook.path`), or leave it unset and run `appview:labels:consume`, which reads Tack's websocket the way `appview:consume` reads Tap's. Labels go through the same ingest as records, failed deliveries included, written by `LabelIndexer`, which is in the default `ingest.handlers`.
+Point Tack's `TACK_WEBHOOK_URL` at `/atp-appview/tack` (`labels.webhook.path`), or leave it unset and run `appview:labels:consume`, which reads Tack's websocket the way `appview:consume` reads Tap's. Labels go through the same ingest as records, failed deliveries included, written by `LabelIndexer`, which the moderation feature adds after the `ingest.handlers` you list.
 
 Schedule the sync. It registers the accounts the index knows with Tack, with the URIs of their records for labelers that only answer for exact URIs, and drops expired labels:
 

@@ -15,7 +15,7 @@ try {
 }
 ```
 
-In `managed` mode, `redirect()` issues a single-use invite on the PDS, records it in `atp_host_invites` with its expiry, and sends the person to `https://<hostname>/account/sign-up?invite=CODE`. The [`PrefillSignupInvite` hook](hooks.md#prefillsignupinvite) fills the code field from the link.
+In `managed` mode, `redirect()` issues a single-use invite on the PDS, records it in `atp_host_invites` with its expiry, and sends the person to `https://<hostname>/account/sign-up?invite=CODE`. The [`PrefillSignupInvite` hook](../pds/hooks.md#prefillsignupinvite) fills the code field from the link.
 
 | Method | What it does |
 |---|---|
@@ -30,7 +30,7 @@ When the person comes back, usually by signing in with OAuth, link the account t
 
 ## From an OAuth sign-in
 
-A sign-in started with `prompt=create`, such as atp-appview's sign-in with a provider set to `create: true`, opens the PDS's sign-up page through OAuth. The [`OAuthSignUpInvites` hook](hooks.md#oauthsignupinvites) issues the invite for it and `PrefillSignupInvite` fills it in, with no change to the sign-in.
+A sign-in started with `prompt=create`, such as atp-appview's sign-in with a provider set to `create: true`, opens the PDS's sign-up page through OAuth. The [`OAuthSignUpInvites` hook](../pds/hooks.md#oauthsignupinvites) issues the invite for it and `PrefillSignupInvite` fills it in, with no change to the sign-in.
 
 ## In the app's own form
 
@@ -51,7 +51,7 @@ Route::post('/register/invite', function () {
 
 The browser then calls the PDS on its public hostname:
 
-1. `com.atproto.server.createAccount` with the handle, email, password and `inviteCode`. The request goes through the proxy, so the [built-in hooks](hooks.md) check the handle, the email and the code first, and claim the account once the PDS has made it.
+1. `com.atproto.server.createAccount` with the handle, email, password and `inviteCode`. The request goes through the proxy, so the [built-in hooks](../pds/hooks.md) check the handle, the email and the code first, and claim the account once the PDS has made it.
 2. `com.atproto.server.createSession` to sign in, or atp-appview's `signInWithPassword()`. See [Password sign-in](password-sign-in.md).
 3. `com.atproto.server.requestEmailConfirmation` with the new session, which emails a code, and `com.atproto.server.confirmEmail` with that code.
 

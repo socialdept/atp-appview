@@ -52,7 +52,7 @@ The PDS sends verification, sign-in and reset codes by email, so set the SMTP UR
 
 ## Keeping the accounts table current
 
-`atp_host_accounts` lists the accounts on the PDS the app knows of. Sign-ups and [events](events.md) keep it current. To rebuild it from the PDS's own account list:
+`atp_host_accounts` lists the accounts on the PDS the app knows of. Sign-ups and [events](../pds/events.md) keep it current. To rebuild it from the PDS's own account list:
 
 ```sh
 php artisan appview:host:sync
