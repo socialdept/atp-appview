@@ -11,6 +11,8 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use SocialDept\AtpAppview\Auth\AccountResolver;
 use SocialDept\AtpAppview\Auth\SignOut;
+use SocialDept\AtpAppview\Invites\Exceptions\InviteRefused;
+use SocialDept\AtpAppview\Invites\Invites;
 use SocialDept\AtpAppview\Moderation\AccountActions;
 use SocialDept\AtpClient\Auth\ServiceAuth;
 use SocialDept\AtpClient\Exceptions\ServiceAuthException;
@@ -55,6 +57,27 @@ class SessionController extends Controller
 
         if (app(AccountActions::class)->banned($account['did'])) {
             return response()->json(['error' => 'AccountBanned', 'message' => 'This account cannot sign in here.'], 403);
+        }
+
+        // The invite gate: a code sent with the request is redeemed first.
+        $invites = app(Invites::class);
+
+        if ($invites->gated()) {
+            $code = $request->input('invite');
+
+            if (is_string($code) && trim($code) !== '') {
+                try {
+                    $invites->redeem($code, $account['did'], $account['handle']);
+                } catch (InviteRefused $e) {
+                    return response()->json(['error' => 'InvalidInviteCode', 'message' => $e->getMessage()], 403);
+                }
+            }
+
+            if (! $invites->admits($account['did'])) {
+                $invites->turnedAway($account['did'], $account['handle']);
+
+                return response()->json(['error' => 'InviteRequired', 'message' => 'An invite is needed to sign in here.'], 403);
+            }
         }
 
         $guard = $this->guard();

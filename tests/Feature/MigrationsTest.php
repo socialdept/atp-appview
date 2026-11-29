@@ -35,6 +35,7 @@ class MigrationsTest extends TestCase
             Features::spaces(),
             Features::claims(),
             Features::hosting(),
+            Features::invites(),
         ]);
     }
 
@@ -47,6 +48,7 @@ class MigrationsTest extends TestCase
         $this->assertTrue(Schema::hasTable('atp_ingest_rejections'));
         $this->assertTrue(Schema::hasTable('atp_labels'));
         $this->assertTrue(Schema::hasTable('atp_host_labels'));
+        $this->assertTrue(Schema::hasTable('atp_access'));
 
         $tables = array_diff(array_unique(array_column(Schema::getTables(), 'name')), ['migrations']);
 

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Http\Request;
+use SocialDept\AtpAppview\Invites\Invites;
 use SocialDept\AtpAppview\Moderation\AccountActions;
 use SocialDept\AtpClient\Auth\ServiceAuth;
 use SocialDept\AtpClient\Contracts\HasAtpSession;
@@ -76,6 +77,11 @@ class AtpGuard implements Guard
         // A banned account is nobody here: its sessions and tokens stop
         // working the moment it is banned.
         if ($viewer !== null && ! $viewer->isService() && app()->bound('db') && app(AccountActions::class)->banned($viewer->did)) {
+            $viewer = null;
+        }
+
+        // Behind the invite gate, an account without access is nobody here too.
+        if ($viewer !== null && ! $viewer->isService() && app()->bound('db') && ! app(Invites::class)->admits($viewer->did)) {
             $viewer = null;
         }
 

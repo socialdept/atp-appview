@@ -45,9 +45,9 @@ The list is the CC0 [disposable-email-domains](https://github.com/disposable-ema
 
 ## InviteGating
 
-Applies the [sign-up mode](sign-up-modes.md) on `createAccount` before the PDS sees it. `closed` refuses every sign-up. `managed` and `invite-only` need a code the app issued, unexpired and unused. A refusal is `InvalidInviteCode` with the reason, such as "The invite code has expired."
+Applies the [sign-up mode](../accounts/sign-up-modes.md) on `createAccount` before the PDS sees it. `closed` refuses every sign-up. `managed` and `invite-only` need a code the app issued, unexpired and unused. A refusal is `InvalidInviteCode` with the reason, such as "The invite code has expired."
 
-Once the PDS has made the account, it is [claimed](invites.md#claiming-accounts) for the user its invite was issued for. A refused claim is logged, and the account is not removed.
+Once the PDS has made the account, it is [claimed](../accounts/invites.md#claiming-accounts) for the user its invite was issued for. A refused claim is logged, and the account is not removed.
 
 ## OAuthSignUpInvites
 

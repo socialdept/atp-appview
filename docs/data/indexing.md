@@ -63,10 +63,8 @@ Only collections with a lexicon atp-schema can load are checked, and deletes alw
 An AppView that indexes other people's records can follow their lexicons instead of copying the files in by hand. List the NSIDs and schedule the sync:
 
 ```php
-// config/atp-appview.php
-'lexicons' => [
-    'follow' => ['com.example.thing', 'com.example.feed.post'],
-],
+// config/atp-appview/lexicons.php
+'follow' => ['com.example.thing', 'com.example.feed.post'],
 ```
 
 ```php
@@ -158,7 +156,7 @@ Backfilled events all carry the repo's revision at the time Tap exported it, not
 
 When Tap resyncs a repo after losing track of it, it sends only the records whose CID it has not seen, and never a delete. A record removed while Tap was not following the repo would stay indexed, and a resync that only found deletions sends nothing at all, so the index cannot tell one happened.
 
-`appview:reconcile` compares each repo with its own PDS instead. It reads the repo's latest revision, lists every collection in `ingest.collections` that the repo has, and then:
+`appview:reconcile` compares each repo with its own PDS instead. It reads the repo's latest revision, lists every collection in `ingest.collections` and `ingest.companions` that the repo has, and then:
 
 - tombstones an indexed record the PDS no longer has
 - indexes a record the PDS has but the index lacks, or holds at another CID

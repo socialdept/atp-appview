@@ -65,7 +65,7 @@ php artisan appview:host:listen
 | `--max-time=` | Stop after this many seconds, for supervisors that restart it |
 
 - **Position.** The last position is saved in `atp_host_cursors`, in the same transaction as the batch's events. A listener that throws rolls both back, and the stream resumes from the saved position, so each event is delivered at least once. The first run replays everything the PDS still keeps.
-- **The accounts table.** Every account the firehose reports gets a row in `atp_host_accounts`, linked to a user or not, with its handle, `active` and `status` kept current. A later [claim](invites.md#claiming-accounts) fills in that row.
+- **The accounts table.** Every account the firehose reports gets a row in `atp_host_accounts`, linked to a user or not, with its handle, `active` and `status` kept current. A later [claim](../accounts/invites.md#claiming-accounts) fills in that row.
 - **Deleted accounts.** The reference PDS drops a deleted account's commits from its firehose history, so a listener that was not running at the time cannot read them later.
 
 `appview:host:listen` refuses to run while events come from the proxy. With events from the firehose, the two event hooks run on nothing, so record writes go straight to the PDS.

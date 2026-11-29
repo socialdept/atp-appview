@@ -54,7 +54,7 @@ Users are found or created by DID like the `atp` guard does, and `handle_column`
 'atproto' => FrontendAuth::browserConfig(),
 ```
 
-A published config file replaces the package's `auth` block as a whole, so copy the `frontend` block into it when upgrading.
+A published `auth` block takes the package's defaults only for keys it lacks. A `frontend` block in it replaces the package's as a whole, so copy settings added to `frontend` into it when upgrading.
 
 ## Browser
 
@@ -183,6 +183,7 @@ It ends the Laravel session of `auth.session_guard`, or of the guard named as th
 
 The flag is flashed, so it reaches the page right after the sign-out, such as the one a redirect lands on, and `reconcile()` acts on each sign-out once. It arrives as long as every page passes the whole of `browserConfig()` to `configureAtproto()`, as shown above.
 
+## Session lifetime
 
 Laravel's session lifetime, `SESSION_LIFETIME` in minutes, defaults to 120, so an app left alone for two hours forgets the user while their atproto session is still good. Set it from the kind of OAuth client the app is, which its client metadata declares, not the mode:
 

@@ -6,7 +6,7 @@ The hosting feature lets the app host its own users' Atmosphere accounts on a PD
 - **Sign-up:** four modes, from open to closed. In the default mode every sign-up gets a single-use invite from the app, so scripts that call the PDS directly cannot make accounts.
 - **Request hooks:** the web server sends chosen XRPC methods through the app before they reach the PDS, so the app can refuse reserved handles, disposable email addresses and bad invite codes, or add rules of its own.
 - **Password sign-in:** the PDS's accounts sign in to the app with their password, in the app's own form.
-- **A host the operator runs:** the PDS is listed in `pds.hosts`, so its accounts count as hosted here and an identity's takedown reaches the PDS. See [Moderation](../trust/moderation.md).
+- **A host the operator runs:** the PDS is listed in `pds.hosts` with the `hosted` driver, so the package treats its accounts as hosted here and an identity's takedown reaches the PDS. See [Moderation](../trust/moderation.md).
 - **Events:** record writes, account changes and handle changes become Laravel events, from the proxy or from the PDS's own firehose.
 - **Labels and moderation:** follow labelers, and take down, restore, tag and note accounts, records and blobs, with every action logged and rules that act on events as code.
 - **Drivers:** the local driver runs the PDS on the app's own server. When the app outgrows that, a managed host such as [Protobase](https://protobase.at) can run it instead, on the same hostname, with no identity changes.
@@ -56,11 +56,11 @@ The other settings, each with its env variable:
 | Setting | Env | Default |
 |---|---|---|
 | `hosting.driver` | `ATP_APPVIEW_HOSTING_DRIVER` | `local` |
-| `hosting.sign_up.mode` | `ATP_APPVIEW_HOSTING_SIGN_UP` | `managed`. See [Sign-up modes](sign-up-modes.md). |
-| `hosting.password_sign_in` | `ATP_APPVIEW_HOSTING_PASSWORD_SIGN_IN` | `true`. See [Password sign-in](password-sign-in.md). |
+| `hosting.sign_up.mode` | `ATP_APPVIEW_HOSTING_SIGN_UP` | `managed`. See [Sign-up modes](../accounts/sign-up-modes.md). |
+| `hosting.password_sign_in` | `ATP_APPVIEW_HOSTING_PASSWORD_SIGN_IN` | `true`. See [Password sign-in](../accounts/password-sign-in.md). |
 | `hosting.proxy.enabled` | `ATP_APPVIEW_HOSTING_PROXY` | `true` |
 | `hosting.proxy.path` | `ATP_APPVIEW_HOSTING_PROXY_PATH` | `atp-appview/pds` |
-| `hosting.events.source` | `ATP_APPVIEW_HOSTING_EVENTS` | `proxy`. See [Events](events.md). |
+| `hosting.events.source` | `ATP_APPVIEW_HOSTING_EVENTS` | `proxy`. See [Events](../pds/events.md). |
 | `hosting.labels.verify_signatures` | `ATP_APPVIEW_HOSTING_VERIFY_LABEL_SIGNATURES` | `false` |
 | `hosting.database.connection` | `ATP_APPVIEW_HOSTING_DB_CONNECTION` | the app's default connection |
 
@@ -108,15 +108,6 @@ Host::moderation()->account($account->did)->because('Spam reports')->takedown();
 
 - **[Running the PDS](running-the-pds.md)**: Starting the reference PDS, its secrets and data, and its settings.
 - **[The web server](web-server.md)**: Caddy or nginx in front of the PDS, and which requests go through the app.
-- **[Sign-up modes](sign-up-modes.md)**: Who can make an account, from open to closed.
-- **[Signing up](signing-up.md)**: Sending someone to the PDS's sign-up page, or signing up in the app's own form.
-- **[Invites and claims](invites.md)**: Invites issued ahead of time, linking accounts to app users, and cleaning up expired codes.
-- **[Password sign-in](password-sign-in.md)**: Signing the PDS's accounts in to the app with their password, and managing them from the app.
-- **[Built-in hooks](hooks.md)**: Reserved handles, disposable email, invite codes, OAuth sign-ups, and the record and account events.
-- **[Writing hooks](writing-hooks.md)**: Adding the app's own rules in front of the PDS.
-- **[Events](events.md)**: Events from the proxy or the PDS's firehose, and refusing a write before it happens.
-- **[Event reference](event-reference.md)**: Every event and what it carries.
-- **[Moderation](moderation.md)**: Takedowns, restores, deletion, tags and notes, and the log every action writes.
-- **[Moderation rules](moderation-rules.md)**: Moderation as code, with two built-in rules for labels.
-- **[Labels](labels.md)**: Following labelers and keeping their labels on the PDS's accounts and records.
 - **[Drivers](drivers.md)**: The driver contract, adding a driver, and moving the PDS to a managed host when you outgrow your own server.
+
+Its accounts are covered under [Hosted accounts](../accounts/README.md), and its request hooks, events, labels and moderation under [PDS hooks and events](../pds/README.md).

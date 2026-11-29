@@ -127,6 +127,34 @@ class AtpGuardTest extends TestCase
         $this->bearing($this->mint())->getJson('/xrpc/'.self::METHOD)->assertUnauthorized();
     }
 
+    protected function behindTheInviteGate(): void
+    {
+        config([
+            'atp-appview.features' => [...(array) config('atp-appview.features'), \SocialDept\AtpAppview\Features\Invites::class],
+            'atp-appview.invites.gate' => true,
+            'atp-appview.invites.admit_existing' => false,
+        ]);
+        $this->artisan('migrate', ['--path' => realpath(__DIR__.'/../../database/migrations/invites'), '--realpath' => true])->run();
+    }
+
+    public function test_behind_the_invite_gate_an_account_without_access_is_nobody(): void
+    {
+        $this->behindTheInviteGate();
+        $user = GuardTestUser::create(['did' => self::CALLER]);
+
+        $this->actingAs($user, 'web')->getJson('/dashboard')->assertUnauthorized();
+        $this->bearing($this->mint())->getJson('/xrpc/'.self::METHOD)->assertUnauthorized();
+    }
+
+    public function test_behind_the_invite_gate_an_account_let_in_is_the_viewer(): void
+    {
+        $this->behindTheInviteGate();
+        $user = GuardTestUser::create(['did' => self::CALLER]);
+        app(\SocialDept\AtpAppview\Invites\Invites::class)->admit(self::CALLER);
+
+        $this->actingAs($user, 'web')->getJson('/dashboard')->assertOk();
+    }
+
     public function test_a_bad_bearer_never_falls_back_to_the_session(): void
     {
         $user = GuardTestUser::create(['did' => self::CALLER]);

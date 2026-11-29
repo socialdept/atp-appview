@@ -283,7 +283,7 @@ return [
 
         // Reference fields kept in atp_record_refs beyond those the views'
         // Count and ViewerRef parts already name, by collection, as dot
-        // paths. appview:refs builds a field added here for records already
+        // paths. appview:fields builds a field added here for records already
         // indexed.
         //
         //     'com.example.like' => ['subject.uri'],

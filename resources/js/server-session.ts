@@ -18,6 +18,8 @@ export async function vouchFor(
     session: { did: string; pds: string; accessToken: string },
     // Null for a legacy session, whose token is a plain bearer token.
     key: DPoPKeyHandle | null,
+    // An invite code to redeem first, behind the app's invite gate.
+    options: { invite?: string } = {},
 ): Promise<void> {
     const { sessionMethod, audience, routes } = config();
 
@@ -51,12 +53,60 @@ export async function vouchFor(
 
     const started = await appFetch(routes.startSession.url(), {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.invite ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(options.invite
+            ? { body: JSON.stringify({ invite: options.invite }) }
+            : {}),
     });
 
     if (!started.ok) {
+        const refusal = await started
+            .clone()
+            .json()
+            .catch(() => null);
+
+        if (refusal?.error === 'InviteRequired') {
+            throw new InviteRequiredError(session.did, refusal.message);
+        }
+
+        if (refusal?.error === 'InvalidInviteCode') {
+            throw new InviteRefusedError(session.did, refusal.message);
+        }
+
         throw new Error(
             await errorMessage(started, 'Could not start your session.'),
         );
+    }
+}
+
+/**
+ * The app's invite gate turned the account away: it needs an invite code to
+ * sign in here. The account is still signed in at its own PDS. `redeem()`
+ * starts the session again with a code, and throws InviteRefusedError when
+ * the code cannot be used.
+ */
+export class InviteRequiredError extends Error {
+    redeem: (code: string) => Promise<void> = () =>
+        Promise.reject(new Error('Start the session again with the code.'));
+
+    constructor(
+        readonly did: string,
+        message = 'An invite is needed to sign in here.',
+    ) {
+        super(message);
+        this.name = 'InviteRequiredError';
+    }
+}
+
+/**
+ * An invite code that cannot be used, with the reason as its message.
+ */
+export class InviteRefusedError extends InviteRequiredError {
+    constructor(did: string, message = 'The invite code cannot be used.') {
+        super(did, message);
+        this.name = 'InviteRefusedError';
     }
 }
