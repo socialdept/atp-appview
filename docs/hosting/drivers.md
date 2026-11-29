@@ -11,7 +11,7 @@ interface HostDriver
 {
     public function capabilities(): Capabilities;
 
-    public function issueInvite(): string;
+    public function issueInvite(int $uses = 1, ?string $forAccount = null): string;
     public function disableInvites(array $codes): void;
     public function account(string $did): ?Account;
     public function accounts(?string $cursor = null, int $limit = 100): AccountPage;

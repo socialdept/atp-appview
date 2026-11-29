@@ -15,7 +15,7 @@ try {
 }
 ```
 
-In `managed` mode, `redirect()` issues a single-use invite on the PDS, records it in `atp_host_invites` with its expiry, and sends the person to `https://<hostname>/account/sign-up?invite=CODE`. The [`PrefillSignupInvite` hook](../pds/hooks.md#prefillsignupinvite) fills the code field from the link.
+In `managed` mode, `redirect()` issues a single-use invite on the PDS, records it with the [invites feature](../trust/invites.md)'s codes, with its expiry, and sends the person to `https://<hostname>/account/sign-up?invite=CODE`. The [`PrefillSignupInvite` hook](../pds/hooks.md#prefillsignupinvite) fills the code field from the link.
 
 | Method | What it does |
 |---|---|

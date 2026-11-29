@@ -49,4 +49,4 @@ With the proxy in place, the `InviteGating` hook claims each account at sign-up,
 
 ## Cleaning up
 
-`appview:host:prune` runs daily with [`Features::schedule()`](../getting-started/features.md), or on a schedule of the app's own. It disables expired, unclaimed codes on the PDS, so a request that skips the app cannot use them, and deletes them from `atp_host_invites` `hosting.sign_up.delete_disabled_after_days` (`ATP_APPVIEW_HOSTING_DELETE_DISABLED_INVITES_AFTER_DAYS`, 30) days later.
+`appview:host:prune` runs daily with [`Features::schedule()`](../getting-started/features.md), or on a schedule of the app's own. It disables expired, unclaimed codes on the PDS, so a request that skips the app cannot use them, and forgets those never used `hosting.sign_up.delete_disabled_after_days` (`ATP_APPVIEW_HOSTING_DELETE_DISABLED_INVITES_AFTER_DAYS`, 30) days later.

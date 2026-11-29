@@ -21,6 +21,9 @@ Invites is a [feature](../getting-started/features.md), `Features::invites()`, o
 | `admit_existing` | | `true` | Users the app already has are let in the first time they are seen |
 | `admit_hosted` | | `true` | Accounts on the [hosting feature](../hosting/README.md)'s PDS are let in, since they needed a code to sign up |
 | `waitlist` | | `true` | Accounts turned away are recorded as waiting |
+| `earn_every` | `ATP_APPVIEW_INVITES_EARN_EVERY` | `null` | How often each account that is let in earns a code to pass on, as `14 days`. Null earns none |
+| `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
+| `max_open` | `ATP_APPVIEW_INVITES_MAX_OPEN` | `5` | Open earned codes an account can hold at once |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
 
 ## Where the gate applies
@@ -84,6 +87,31 @@ try {
 }
 ```
 
+## Codes accounts hold
+
+People can invite others with codes of their own: codes they earn on an interval, and codes an operator gives them. Either kind belongs to the account (`owner_did`), so every account it brings in is recorded under it.
+
+```php
+Invites::of('did:plc:alice');                         // alice's open codes, making any she has earned since the last read
+Invites::give('did:plc:alice', count: 3, uses: 1);    // three codes for alice to pass on
+Invites::deny('did:plc:alice');                       // she earns no more, and her open codes are disabled
+Invites::allow('did:plc:alice');                      // she earns again
+```
+
+With `earn_every` set, an account earns one code per interval since it was let in, or since `earn_since` when that is later, and never holds more than `max_open` open earned codes. Codes are made when they are read, so nothing runs on a schedule. Given codes do not count toward what an account earns. With the gate off, an account starts earning the first time its codes are read.
+
+When an account is deleted, it stays in the tree with everyone it brought in, and its open codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
+
+## Codes with the hosting feature
+
+With the [hosting feature](../hosting/README.md) on, the PDS makes every code, so a code works both ways: to make an account on the app's PDS, or to sign in with an account that already exists. The hosting feature's sign-up codes live in the same table.
+
+- A sign-up on the PDS checks the code here first, then the PDS spends its own copy. The use is recorded (`path: sign_up`) and the new account is let in.
+- A sign-in with a code records its use (`path: sign_in`). When that spends the code's last use, its copy on the PDS is disabled, so it cannot also make an account.
+- A code given to or earned by an account is made on the PDS with that account as its holder, which the PDS records too.
+
+Uses are counted in the app's table, and every sign-up is checked against that count before the PDS sees the request.
+
 ## Access and the waitlist
 
 ```php
@@ -111,5 +139,8 @@ Each account's row in `atp_access` says how it got in (`via`): `invite`, `operat
 | `AccessGranted` | an account is let in, however | `access` |
 | `AccessRevoked` | an account is turned away again | `access` |
 | `AccountWaitlisted` | an account is turned away for the first time | `access` |
+| `InvitesGiven` | an account is given codes | `did`, `invites` |
+| `InvitesAllowed` | an account may earn and give codes again | `access` |
+| `InvitesDenied` | an account may no longer earn or give codes | `access` |
 
 All are in `SocialDept\AtpAppview\Invites\Events`.
