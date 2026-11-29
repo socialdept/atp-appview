@@ -1,7 +1,5 @@
 # Auth
 
-Part of the [atp-appview docs](../introduction.md#documentation). Frontend and backend mode, sign-in from the browser, signing out from the server, and the atp guard.
-
 Where the user's OAuth tokens live decides how records get written.
 
 | | Frontend mode (default) | Backend mode |

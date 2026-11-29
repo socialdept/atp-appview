@@ -1,7 +1,5 @@
 # Ingest
 
-Part of the [atp-appview docs](../introduction.md#documentation). Tap and Tab delivery, Jetstream, handlers, hooks, repairs, failed deliveries, backfills, discovery and companion collections.
-
 [Tap](https://github.com/bluesky-social/indigo/tree/main/cmd/tap) does the network work: crawling, fetching repos, verifying commits and ordering events per repo. It delivers what it finds to your application in batches, and each batch goes to your handlers. The application only writes what arrives.
 
 By default Tap delivers by webhook, so there is no worker to keep running. This needs batched webhooks, which [Tab](https://tangled.org/pds.dad/tab), a fork of Tap, adds, with its image at `fatfingers23/tab`. Its settings use the `TAB_` prefix in place of `TAP_`. Stock Tap sends one request per event, which buries a PHP application during a backfill. With stock Tap, [run a worker](#running-a-worker-instead) instead.

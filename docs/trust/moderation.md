@@ -1,7 +1,5 @@
 # Moderation
 
-Part of the [atp-appview docs](../introduction.md#documentation). Labels from labelers through Tack or their own streams, policies, self-labels, viewer label preferences and account actions.
-
 ## Labels
 
 Labels and account actions are the moderation [feature](../getting-started/features.md#features), `Features::moderation()`, on by default. Labels come from labelers, such as Bluesky's moderation service, through [Tack](https://github.com/socialdept/tack). Tack follows the labelers, verifies every label's signature, fetches the labels an account already has when the app starts tracking it, and delivers labels about the accounts the index knows, the same ways Tap delivers records.
