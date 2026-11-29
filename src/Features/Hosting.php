@@ -68,6 +68,7 @@ class Hosting implements Feature
             ->commands([
                 CaddyCommand::class,
                 EmailDomainsUpdateCommand::class,
+                \SocialDept\AtpAppview\Hosting\Console\InvitesSyncCommand::class,
                 LabelersCommand::class,
                 LabelsBackfillCommand::class,
                 LabelsCommand::class,

@@ -261,6 +261,10 @@ class AtpAppviewServiceProvider extends ServiceProvider
             Event::listen($event, $listener);
         }
 
+        // With auth.invites.ingest set to admitted, an account let in later
+        // has its records fetched again, since none were indexed before.
+        Event::listen(\SocialDept\AtpAppview\Invites\Events\AccessGranted::class, \SocialDept\AtpAppview\Invites\Listeners\FetchRecordsOnceAdmitted::class);
+
         $this->registerGuard();
 
         $this->app->make(Router::class)->aliasMiddleware('atp.viewer', ResolveViewer::class);

@@ -9,6 +9,7 @@ The hooks in `hosting.proxy.hooks` run in the order listed, and the first one to
 | `InviteGating` | `createAccount` | Applies the sign-up mode, and claims new accounts |
 | `OAuthSignUpInvites` | `oauth/par`, in `managed` mode | Issues an invite for an OAuth sign-up |
 | `PrefillSignupInvite` | `account/sign-up`, `oauth/authorize` | Fills the invite code into the PDS's sign-up form |
+| `RecordAccountInviteCodes` | `getAccountInviteCodes` | Records codes the PDS lists that the app does not have |
 | `RecordEvents` | `createRecord`, `putRecord`, `deleteRecord`, `applyWrites` | Fires the record events. See [Sources](events.md#from-the-proxy). |
 | `AccountEvents` | `activateAccount`, `deactivateAccount`, `deleteAccount`, `updateHandle` | Fires the account events |
 
@@ -58,6 +59,12 @@ The app's clients are `hosting.sign_up.oauth_clients`: `ATP_CLIENT_ID`, plus any
 ## PrefillSignupInvite
 
 Adds a small script to the PDS's sign-up page, and to an OAuth authorize page, that fills the code field when it appears. The code comes from the link's `invite=` or from `OAuthSignUpInvites`. The page only runs scripts from its own host, so the script is served on the PDS hostname at `/@atp-appview/signup-invite.js`, routed to the app.
+
+## RecordAccountInviteCodes
+
+When an account lists its invite codes at the PDS, records any the app does not have yet, such as an operator's made with `pdsadmin`, so they are checked like the app's own. The answer passes through unchanged. See [Invites](../getting-started/invites.md#codes-with-the-hosting-feature).
+
+An app with a published `config/atp-appview/hosting.php` from before v0.5.1 adds it to `hosting.proxy.hooks` itself.
 
 ## How the proxy forwards
 

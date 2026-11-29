@@ -102,6 +102,7 @@ return [
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\BlockDisposableEmail::class,
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\InviteGating::class,
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\OAuthSignUpInvites::class,
+            SocialDept\AtpAppview\Hosting\Proxy\Hooks\RecordAccountInviteCodes::class,
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\PrefillSignupInvite::class,
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\RecordEvents::class,
             SocialDept\AtpAppview\Hosting\Proxy\Hooks\AccountEvents::class,

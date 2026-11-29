@@ -33,6 +33,7 @@ And described before it is taken:
 | `delete()` | yes | no, take them down instead | yes, the account is gone |
 | `tag($tag)`, `untag($tag)` | yes | yes | no, a private marker in the app |
 | `note($note)` | yes | yes | no |
+| `denyInvites()`, `allowInvites()` | yes | no | no, whether the account earns and holds [invite codes](../getting-started/invites.md#the-invite-tree) |
 
 `tags()` lists a subject's current tags, and `already($action, since: $time)` says whether an action was already taken on it.
 

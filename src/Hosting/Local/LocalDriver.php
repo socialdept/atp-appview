@@ -4,6 +4,7 @@ namespace SocialDept\AtpAppview\Hosting\Local;
 
 use Carbon\CarbonImmutable;
 use SocialDept\AtpAppview\Hosting\Contracts\HostDriver;
+use SocialDept\AtpAppview\Hosting\Contracts\ListsInviteCodes;
 use SocialDept\AtpAppview\Hosting\Data\Account;
 use SocialDept\AtpAppview\Hosting\Data\AccountPage;
 use SocialDept\AtpAppview\Hosting\Data\Capabilities;
@@ -13,7 +14,7 @@ use SocialDept\AtpAppview\Hosting\Exceptions\PdsRequestFailed;
  * Bluesky's reference PDS, run next to the application by appview:host:serve and
  * driven through its admin API.
  */
-class LocalDriver implements HostDriver
+class LocalDriver implements HostDriver, ListsInviteCodes
 {
     public function __construct(
         private readonly AdminClient $client,
@@ -31,6 +32,17 @@ class LocalDriver implements HostDriver
             'useCount' => max(1, $uses),
             ...($forAccount === null ? [] : ['forAccount' => $forAccount]),
         ])['code'];
+    }
+
+    public function inviteCodes(?string $cursor = null, int $limit = 500): array
+    {
+        $page = $this->client->get('com.atproto.admin.getInviteCodes', array_filter([
+            'sort' => 'recent',
+            'limit' => min(500, max(1, $limit)),
+            'cursor' => $cursor,
+        ], fn ($value) => $value !== null));
+
+        return ['codes' => array_values((array) ($page['codes'] ?? [])), 'cursor' => $page['cursor'] ?? null];
     }
 
     public function disableInvites(array $codes): void

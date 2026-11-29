@@ -17,6 +17,7 @@ Under `auth.invites` in `config/atp-appview.php`:
 | `earn_every` | `ATP_APPVIEW_INVITES_EARN_EVERY` | `null` | How often each account that is let in earns a code to pass on, as `14 days`. Null earns none |
 | `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
 | `max_available` | `ATP_APPVIEW_INVITES_MAX_AVAILABLE` | `5` | Available earned codes an account can hold at once |
+| `ingest` | `ATP_APPVIEW_INVITES_INGEST` | `all` | With the gate on, `admitted` leaves the records of accounts without access out of the index. See [The index](#the-index) |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
 
 ## Upgrading from v0.4.15
@@ -35,7 +36,7 @@ v0.4.15 shipped invites as a feature. Since v0.5.0 they are part of auth:
 | The `atp` guard, for sessions and service auth | The account is no viewer, so methods that need one answer 401 |
 | The `atp.admitted` middleware | 403, for the app's own routes and its own sign-in in backend mode |
 
-A banned account stays refused as banned, whatever its access.
+A banned account is refused as banned, whatever its access.
 
 ## Codes
 
@@ -101,7 +102,7 @@ Invites::allow('did:plc:alice');                      // she earns again
 
 With `earn_every` set, an account earns one code per interval since it was let in, or since `earn_since` when that is later, and never holds more than `max_available` available earned codes. Codes are made when they are read, so nothing runs on a schedule. Given codes do not count toward what an account earns. With the gate off, an account starts earning the first time its codes are read.
 
-When an account is deleted, it stays in the tree with everyone it brought in, and its available codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
+When an account is deleted, it is kept in the tree with everyone it brought in, and its available codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
 
 ## Codes with the hosting feature
 
@@ -112,6 +113,13 @@ With the [hosting feature](../hosting/README.md) on, the PDS makes every code, s
 - A code given to or earned by an account is made on the PDS with that account as its holder, which the PDS records too.
 
 Uses are counted in the app's table, and every sign-up is checked against that count before the PDS sees the request.
+
+Codes made on the PDS without the app, such as an operator's with `pdsadmin`, are recorded two ways, so they work like the app's own and their sign-ups land in the tree:
+
+- **When an account lists its codes** through the PDS (`com.atproto.server.getAccountInviteCodes`), the [`RecordAccountInviteCodes` hook](../pds/hooks.md#recordaccountinvitecodes) records the ones the app does not have.
+- **`php artisan appview:invites:sync`** reads every code on the PDS and records the ones the app does not have, with their uses. A code for no account is recorded as the app's own (`issued`), one made for an account by the operator as a gift, and one an account earned on the PDS's own interval as earned.
+
+An account a recorded code signed up is let in through it, unless it already has a row in `atp_access`, so a revoked account is not let in again.
 
 ## Access and the waitlist
 
@@ -130,6 +138,37 @@ php artisan appview:invites:admit --waiting=50
 ```
 
 Each account's row in `atp_access` says how it got in (`via`): `invite`, `operator`, `existing`, `hosted` or `waitlist`, with the code it used. A revoked account cannot redeem another code.
+
+## The invite tree
+
+Every account that came in on another account's code sits under that account. `tree()` reads it both ways:
+
+```php
+$tree = Invites::tree('did:plc:dave');
+
+$tree->invite();        // the code dave came in on
+$tree->invitedBy();     // the account holding it, null for an app or operator code
+$tree->ancestors();     // everyone above dave, nearest first
+$tree->invitees();      // the access rows of the accounts dave brought in
+$tree->descendants();   // everyone below dave, depth first
+```
+
+A branch is everyone below an account, to act on together, as for a wave of spam accounts that came in through one account's codes:
+
+```php
+Invites::branch('did:plc:bob')->dids();                                       // depth first, bob left out
+Invites::branch('did:plc:bob')->deny();                                       // nobody in it earns or holds codes
+Invites::branch('did:plc:bob')->withRoot()->revoke($moderator, 'Spam wave');  // bob and everyone below him
+Invites::branch('did:plc:bob')->revoke(reason: 'Spam wave', takedown: true);   // and taken down on the hosting PDS
+```
+
+With the hosting feature, `Host::moderation()->account($did)->denyInvites()` and `allowInvites()` do the same as `deny()` and `allow()`, and write the action to the [moderation log](../pds/moderation.md#the-log).
+
+## The index
+
+With the gate on and `ingest` set to `admitted`, records from accounts without access are dropped before they are indexed, the way records of banned accounts are. An account that is let in later, with a code, by an operator or off the waitlist, has its records fetched again from Tap. Accounts let in as hosted or existing are let in the first time they are seen, so none of their records are dropped.
+
+Records indexed before the setting changed are not removed.
 
 ## Events
 
