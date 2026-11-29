@@ -16,7 +16,7 @@ Under `auth.invites` in `config/atp-appview.php`:
 | `waitlist` | | `true` | Accounts turned away are recorded as waiting |
 | `earn_every` | `ATP_APPVIEW_INVITES_EARN_EVERY` | `null` | How often each account that is let in earns a code to pass on, as `14 days`. Null earns none |
 | `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
-| `max_open` | `ATP_APPVIEW_INVITES_MAX_OPEN` | `5` | Open earned codes an account can hold at once |
+| `max_available` | `ATP_APPVIEW_INVITES_MAX_AVAILABLE` | `5` | Available earned codes an account can hold at once |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
 
 ## Upgrading from v0.4.15
@@ -93,15 +93,15 @@ try {
 People can invite others with codes of their own: codes they earn on an interval, and codes an operator gives them. Either kind belongs to the account (`owner_did`), so every account it brings in is recorded under it.
 
 ```php
-Invites::of('did:plc:alice');                         // alice's open codes, making any she has earned since the last read
+Invites::of('did:plc:alice');                         // alice's available codes, making any she has earned since the last read
 Invites::give('did:plc:alice', count: 3, uses: 1);    // three codes for alice to pass on
-Invites::deny('did:plc:alice');                       // she earns no more, and her open codes are disabled
+Invites::deny('did:plc:alice');                       // she earns no more, and her available codes are disabled
 Invites::allow('did:plc:alice');                      // she earns again
 ```
 
-With `earn_every` set, an account earns one code per interval since it was let in, or since `earn_since` when that is later, and never holds more than `max_open` open earned codes. Codes are made when they are read, so nothing runs on a schedule. Given codes do not count toward what an account earns. With the gate off, an account starts earning the first time its codes are read.
+With `earn_every` set, an account earns one code per interval since it was let in, or since `earn_since` when that is later, and never holds more than `max_available` available earned codes. Codes are made when they are read, so nothing runs on a schedule. Given codes do not count toward what an account earns. With the gate off, an account starts earning the first time its codes are read.
 
-When an account is deleted, it stays in the tree with everyone it brought in, and its open codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
+When an account is deleted, it stays in the tree with everyone it brought in, and its available codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
 
 ## Codes with the hosting feature
 

@@ -56,7 +56,7 @@ class EarningTest extends TestCase
         $this->assertCount(2, Invites::of(self::ALICE));
     }
 
-    public function test_earning_stops_at_the_open_cap_and_resumes_as_codes_are_used(): void
+    public function test_earning_stops_at_the_available_cap_and_resumes_as_codes_are_used(): void
     {
         Invites::admit(self::ALICE);
         $this->travel(365)->days();

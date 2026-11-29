@@ -183,13 +183,13 @@ class Invites
     {
         $this->earn($did);
 
-        return Invite::query()->where('owner_did', $did)->open()->oldest('id')->get();
+        return Invite::query()->where('owner_did', $did)->available()->oldest('id')->get();
     }
 
     /**
      * Makes the codes an account has earned so far: one per `earn_every`
-     * since it was let in (or since `earn_since`), with at most `max_open`
-     * open earned codes at once. Nothing for an account that may not invite.
+     * since it was let in (or since `earn_since`), with at most `max_available`
+     * available earned codes at once. Nothing for an account that may not invite.
      *
      * @return int How many were made
      */
@@ -208,8 +208,8 @@ class Invites
 
         $earned = Invite::query()->where('owner_did', $did)->where('source', Invite::EARNED);
         $made = (clone $earned)->count();
-        $open = (clone $earned)->open()->count();
-        $toMake = min($due - $made, max(0, (int) config('atp-appview.auth.invites.max_open', 5) - $open));
+        $available = (clone $earned)->available()->count();
+        $toMake = min($due - $made, max(0, (int) config('atp-appview.auth.invites.max_available', 5) - $available));
 
         for ($i = 0; $i < $toMake; $i++) {
             $this->issue(owner: $did, source: Invite::EARNED);
@@ -245,14 +245,14 @@ class Invites
     }
 
     /**
-     * Disables every open code an account holds, as when it is deleted. It
+     * Disables every available code an account holds, as when it is deleted. It
      * stays in the tree, with the accounts it brought in.
      *
      * @return int How many were disabled
      */
     public function disableHeldBy(string $did): int
     {
-        $held = Invite::query()->where('owner_did', $did)->open()->get(['id', 'code', 'on_pds']);
+        $held = Invite::query()->where('owner_did', $did)->available()->get(['id', 'code', 'on_pds']);
 
         if ($held->isEmpty()) {
             return 0;

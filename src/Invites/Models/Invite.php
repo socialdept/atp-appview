@@ -83,7 +83,7 @@ class Invite extends Model
         return max(0, $this->max_uses - $this->uses);
     }
 
-    public function isOpen(): bool
+    public function isAvailable(): bool
     {
         return $this->disabled_at === null && ! $this->isExpired() && ! $this->isUsedUp();
     }
@@ -94,7 +94,7 @@ class Invite extends Model
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    public function scopeOpen(Builder $query): Builder
+    public function scopeAvailable(Builder $query): Builder
     {
         return $query->whereNull('disabled_at')
             ->whereColumn('uses', '<', 'max_uses')

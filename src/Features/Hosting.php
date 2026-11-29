@@ -89,7 +89,7 @@ class Hosting implements Feature
                 }
             });
 
-        // A deleted account stays in the invite tree, and its open codes are disabled.
+        // A deleted account stays in the invite tree, and its available codes are disabled.
         $appview->listen(AccountDeactivated::class, function (AccountDeactivated $event) {
             if ($event->status === 'deleted') {
                 app(InvitesService::class)->disableHeldBy($event->did);

@@ -87,7 +87,7 @@ class InviteCodesTest extends HostingTestCase
         $this->assertSame([[3, 'did:plc:alice'], [3, 'did:plc:alice']], $this->pds->issuedFor);
     }
 
-    public function test_a_deleted_hosted_account_keeps_its_place_and_loses_its_open_codes(): void
+    public function test_a_deleted_hosted_account_keeps_its_place_and_loses_its_available_codes(): void
     {
         $given = Invites::give('did:plc:alice', count: 2);
         Invites::redeem($given->first()->code, 'did:plc:bob');
