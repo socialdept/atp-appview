@@ -81,6 +81,13 @@ vendor/bin/phpunit --group integration
 A failure there is not a bug in this package — it means upstream moved and the
 lexicons need re-pinning.
 
+The group also runs the hosting feature against a real PDS in Docker. It
+needs a PLC directory the container can reach, and is skipped without one:
+
+```bash
+ATP_APPVIEW_HOSTING_TEST_PLC_URL=http://host.docker.internal:7100 vendor/bin/phpunit --group integration
+```
+
 ## Vendored Lexicons
 
 `lexicons/` holds the `com.atproto.space.*` and `com.atproto.simplespace.*`
