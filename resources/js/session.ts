@@ -77,6 +77,12 @@ export class TransientSessionError extends Error {
 const ACCOUNTS_KEY = () => storageName('accounts');
 const ACTIVE_KEY = () => storageName('active');
 const CHANNEL = () => storageName('session');
+// The last server session this browser started, as { did, at }. Every tab
+// shares the server's cookie, so one start serves them all.
+const STARTED_KEY = () => storageName('server-session');
+const STARTED_LOCK = () => storageName('server-session-start');
+// Long enough to cover a tab that waited for another's start to finish.
+const STARTED_FRESH_MS = 15_000;
 
 // Refresh this long before the access token expires.
 const REFRESH_MARGIN_MS = 60_000;
@@ -163,6 +169,7 @@ export async function expireSession(
         writeAccount(did, { ...existing, tokens: null });
     }
 
+    forgetStart(did);
     await deleteKey(did);
     announce({ type: 'expired', did, reason });
 }
@@ -172,6 +179,7 @@ export async function expireSession(
  */
 export async function forgetSession(did: string): Promise<void> {
     writeAccount(did, null);
+    forgetStart(did);
 
     if (activeDid() === did) {
         localStorage.removeItem(ACTIVE_KEY());
@@ -516,30 +524,62 @@ async function assertionFor(
 
 /**
  * Start a server session for an account this browser holds tokens for.
+ *
+ * Starts run one at a time across tabs. Signing in always starts one. With
+ * `reuse`, as when a tab only noticed the browser session change, a start
+ * another tab or flow made moments ago for the same account is used as it
+ * is: the cookie is shared, and a second start at the same time would race
+ * the first for it, leaving whichever response came last.
  */
-export async function startServerSession(did: string): Promise<void> {
-    const session = await freshSession(did);
+export async function startServerSession(
+    did: string,
+    options: { reuse?: boolean } = {},
+): Promise<void> {
+    await withLock(STARTED_LOCK(), async () => {
+        if (options.reuse && startedRecently(did)) {
+            return;
+        }
 
-    if (isLegacySession(session)) {
+        const session = await freshSession(did);
+        const key = isLegacySession(session)
+            ? null
+            : await getDpopKeyHandle(did).catch(() => null);
+
+        if (!isLegacySession(session) && !key) {
+            await expireSession(did, 'key-missing');
+            throw new SessionExpiredError(did, 'key-missing');
+        }
+
         await vouchFor(
             { did, pds: session.pds, accessToken: session.tokens.accessToken },
-            null,
+            key,
         );
 
-        return;
+        localStorage.setItem(
+            STARTED_KEY(),
+            JSON.stringify({ did, at: Date.now() }),
+        );
+    });
+}
+
+function startedRecently(did: string): boolean {
+    try {
+        const started = JSON.parse(localStorage.getItem(STARTED_KEY()) ?? 'null');
+
+        return (
+            started?.did === did &&
+            Date.now() - Number(started.at) < STARTED_FRESH_MS
+        );
+    } catch {
+        return false;
     }
+}
 
-    const key = await getDpopKeyHandle(did).catch(() => null);
-
-    if (!key) {
-        await expireSession(did, 'key-missing');
-        throw new SessionExpiredError(did, 'key-missing');
+/** A session that ended cannot be reused, however recent its start. */
+function forgetStart(did: string): void {
+    if (startedRecently(did)) {
+        localStorage.removeItem(STARTED_KEY());
     }
-
-    await vouchFor(
-        { did, pds: session.pds, accessToken: session.tokens.accessToken },
-        key,
-    );
 }
 
 /**
