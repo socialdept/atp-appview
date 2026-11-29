@@ -5,7 +5,6 @@ namespace SocialDept\AtpAppview\Tests\Feature\Invites;
 use Illuminate\Support\Facades\Event;
 use SocialDept\AtpAppview\AtpAppviewServiceProvider;
 use SocialDept\AtpAppview\Facades\Invites;
-use SocialDept\AtpAppview\Features;
 use SocialDept\AtpAppview\Invites\Events\InvitesDenied;
 use SocialDept\AtpAppview\Invites\Events\InvitesGiven;
 use SocialDept\AtpAppview\Invites\Exceptions\InviteRefused;
@@ -30,9 +29,8 @@ class EarningTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.name', 'Example');
-        $app['config']->set('atp-appview.features', [Features::invites()]);
-        $app['config']->set('atp-appview.invites.gate', true);
-        $app['config']->set('atp-appview.invites.earn_every', '14 days');
+        $app['config']->set('atp-appview.auth.invites.gate', true);
+        $app['config']->set('atp-appview.auth.invites.earn_every', '14 days');
     }
 
     protected function setUp(): void
@@ -79,7 +77,7 @@ class EarningTest extends TestCase
         $this->travel(30)->days();
         $this->assertCount(0, Invites::of(self::ALICE));
 
-        config(['atp-appview.invites.earn_every' => null]);
+        config(['atp-appview.auth.invites.earn_every' => null]);
         Invites::admit('did:plc:carol');
         $this->travel(30)->days();
         $this->assertCount(0, Invites::of('did:plc:carol'));
@@ -88,7 +86,7 @@ class EarningTest extends TestCase
     public function test_an_operator_gives_codes_to_an_account(): void
     {
         Event::fake([InvitesGiven::class]);
-        config(['atp-appview.invites.earn_every' => null]);
+        config(['atp-appview.auth.invites.earn_every' => null]);
         Invites::admit(self::ALICE);
 
         $given = Invites::give(self::ALICE, count: 3, uses: 2);
@@ -137,7 +135,7 @@ class EarningTest extends TestCase
 
     public function test_with_the_gate_off_an_account_earns_from_its_first_read(): void
     {
-        config(['atp-appview.invites.gate' => false]);
+        config(['atp-appview.auth.invites.gate' => false]);
 
         $this->assertCount(0, Invites::of(self::ALICE));
         $this->travel(15)->days();

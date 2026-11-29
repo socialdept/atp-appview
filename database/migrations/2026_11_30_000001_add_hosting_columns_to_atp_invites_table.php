@@ -6,9 +6,14 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    public function getConnection(): ?string
+    {
+        return config('atp-appview.index.connection');
+    }
+
     public function up(): void
     {
-        Schema::table('atp_invites', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('atp_invites', function (Blueprint $table) {
             // The app user a code is meant for, before they have an account.
             $table->nullableMorphs('user');
             // Whether the code also exists on the hosting feature's PDS, so it
@@ -19,7 +24,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('atp_invites', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('atp_invites', function (Blueprint $table) {
             $table->dropMorphs('user');
             $table->dropColumn('on_pds');
         });

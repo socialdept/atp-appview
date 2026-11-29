@@ -48,6 +48,11 @@ class Access extends Model
 
     protected $guarded = [];
 
+    public function getConnectionName(): ?string
+    {
+        return config('atp-appview.index.connection') ?? parent::getConnectionName();
+    }
+
     protected $casts = [
         'invites_allowed' => 'boolean',
         'attempts' => 'integer',

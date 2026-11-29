@@ -2,18 +2,11 @@
 
 An invite gate lets an app open to Atmosphere accounts a few at a time. With the gate on, an account needs access to sign in and to call the app as a viewer. It gets access by redeeming an invite code, from an operator, or automatically, and every account turned away is kept on a waitlist.
 
-Invites is a [feature](../getting-started/features.md), `Features::invites()`, off unless listed. It adds `atp_invites`, `atp_invite_uses` and `atp_access`. The gate itself is off until `ATP_APPVIEW_INVITES_GATE=true`, so an app can make codes before it turns the gate on.
-
-```php
-// config/atp-appview.php
-'features' => [
-    Features::invites(),
-],
-```
+Invites are part of auth. The codes, their tables and the commands are always there, and the gate is off until `ATP_APPVIEW_INVITES_GATE=true`, so an app can make codes, and accounts can hold and pass them on, before it turns the gate on.
 
 ## Settings
 
-`config/atp-appview/invites.php`:
+Under `auth.invites` in `config/atp-appview.php`:
 
 | Setting | Env | Default | What it does |
 |---|---|---|---|
@@ -25,6 +18,14 @@ Invites is a [feature](../getting-started/features.md), `Features::invites()`, o
 | `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
 | `max_open` | `ATP_APPVIEW_INVITES_MAX_OPEN` | `5` | Open earned codes an account can hold at once |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
+
+## Upgrading from v0.4.15
+
+v0.4.15 shipped invites as a feature. Since v0.5.0 they are part of auth:
+
+- `Features::invites()` does nothing now and can come out of `atp-appview.features`.
+- A published `config/atp-appview/invites.php` is no longer read. Move its settings under `auth.invites` in `config/atp-appview.php`. The env names are the same.
+- The tables and the migrations that made them are unchanged.
 
 ## Where the gate applies
 

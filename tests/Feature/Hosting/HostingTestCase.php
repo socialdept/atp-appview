@@ -58,7 +58,7 @@ abstract class HostingTestCase extends TestCase
         $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         $app['config']->set('cache.default', 'array');
         $app['config']->set('atp-schema.dns_resolution.enabled', false);
-        $app['config']->set('atp-appview.features', [Features::invites(), Features::hosting()]);
+        $app['config']->set('atp-appview.features', [Features::hosting()]);
         $app['config']->set('atp-appview.hosting.hostname', 'pds.example.test');
         $app['config']->set('atp-appview.hosting.handle_domain', 'example.test');
         $app['config']->set('atp-appview.hosting.local.url', 'http://127.0.0.1:2583');

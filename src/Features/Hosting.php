@@ -54,13 +54,9 @@ use SocialDept\AtpAppview\Invites\Invites as InvitesService;
  */
 class Hosting implements Feature
 {
-    /**
-     * Its sign-up codes are the invites feature's codes, so one code works
-     * for a sign-up on the PDS and a sign-in with any account.
-     */
     public function requires(): array
     {
-        return [Invites::class];
+        return [];
     }
 
     public function register(AppView $appview): void

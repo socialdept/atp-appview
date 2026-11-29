@@ -123,6 +123,6 @@ return new class extends Migration
 
     private function invitesConnection(): ?string
     {
-        return null;
+        return config('atp-appview.index.connection');
     }
 };

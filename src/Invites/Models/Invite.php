@@ -37,6 +37,11 @@ class Invite extends Model
 
     protected $guarded = [];
 
+    public function getConnectionName(): ?string
+    {
+        return config('atp-appview.index.connection') ?? parent::getConnectionName();
+    }
+
     protected $casts = [
         'max_uses' => 'integer',
         'uses' => 'integer',

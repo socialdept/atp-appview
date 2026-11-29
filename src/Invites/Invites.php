@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use SocialDept\AtpAppview\Facades\Host;
 use SocialDept\AtpAppview\Features\Hosting;
-use SocialDept\AtpAppview\Features\Invites as InvitesFeature;
 use SocialDept\AtpAppview\Hosting\Models\HostedAccount;
 use SocialDept\AtpAppview\Invites\Events\AccessGranted;
 use SocialDept\AtpAppview\Invites\Events\AccessRevoked;
@@ -44,7 +43,7 @@ class Invites
      */
     public function gated(): bool
     {
-        return InvitesFeature::on() && (bool) config('atp-appview.invites.gate', false);
+        return (bool) config('atp-appview.auth.invites.gate', false);
     }
 
     /**
@@ -203,14 +202,14 @@ class Invites
             return 0;
         }
 
-        $since = config('atp-appview.invites.earn_since');
+        $since = config('atp-appview.auth.invites.earn_since');
         $from = $since ? CarbonImmutable::parse($since)->max($access->admitted_at) : CarbonImmutable::parse($access->admitted_at);
         $due = (int) floor(max(0, CarbonImmutable::now()->getTimestamp() - $from->getTimestamp()) / $every);
 
         $earned = Invite::query()->where('owner_did', $did)->where('source', Invite::EARNED);
         $made = (clone $earned)->count();
         $open = (clone $earned)->open()->count();
-        $toMake = min($due - $made, max(0, (int) config('atp-appview.invites.max_open', 5) - $open));
+        $toMake = min($due - $made, max(0, (int) config('atp-appview.auth.invites.max_open', 5) - $open));
 
         for ($i = 0; $i < $toMake; $i++) {
             $this->issue(owner: $did, source: Invite::EARNED);
@@ -287,8 +286,8 @@ class Invites
         }
 
         $via = match (true) {
-            config('atp-appview.invites.admit_hosted', true) && $this->hosted($did) => Access::VIA_HOSTED,
-            config('atp-appview.invites.admit_existing', true) && $this->existingUser($did) => Access::VIA_EXISTING,
+            config('atp-appview.auth.invites.admit_hosted', true) && $this->hosted($did) => Access::VIA_HOSTED,
+            config('atp-appview.auth.invites.admit_existing', true) && $this->existingUser($did) => Access::VIA_EXISTING,
             default => null,
         };
 
@@ -307,7 +306,7 @@ class Invites
      */
     public function turnedAway(string $did, ?string $handle = null): ?Access
     {
-        if (! config('atp-appview.invites.waitlist', true)) {
+        if (! config('atp-appview.auth.invites.waitlist', true)) {
             return null;
         }
 
@@ -409,7 +408,7 @@ class Invites
 
     private function earnEvery(): ?int
     {
-        $every = config('atp-appview.invites.earn_every');
+        $every = config('atp-appview.auth.invites.earn_every');
 
         if (! is_string($every) || trim($every) === '') {
             return null;
@@ -509,7 +508,7 @@ class Invites
 
     private function newCode(): string
     {
-        $prefix = Str::slug((string) (config('atp-appview.invites.prefix') ?: config('app.name', 'app')));
+        $prefix = Str::slug((string) (config('atp-appview.auth.invites.prefix') ?: config('app.name', 'app')));
 
         do {
             $code = $prefix.'-'.strtolower(Str::random(5)).'-'.strtolower(Str::random(5));

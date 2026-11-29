@@ -18,12 +18,11 @@ The hosting feature lets the app host its own users' Atmosphere accounts on a PD
 use SocialDept\AtpAppview\Features;
 
 'features' => [
-    Features::invites(),
     Features::hosting(),
 ],
 ```
 
-Hosting requires the [invites feature](../trust/invites.md), whose codes it uses for sign-ups. Its settings are in `config/atp-appview/hosting.php`, published with the rest of the config by `php artisan vendor:publish --tag=atp-appview-config`. Run `php artisan migrate` for its tables, and add `Features::schedule()` to `routes/console.php` for the invite cleanup and the disposable email list update. See [Features](../getting-started/features.md).
+Its sign-up codes are [invite codes](../getting-started/invites.md), part of auth, so one code works for a sign-up on the PDS and a sign-in with any account. Its settings are in `config/atp-appview/hosting.php`, published with the rest of the config by `php artisan vendor:publish --tag=atp-appview-config`. Run `php artisan migrate` for its tables, and add `Features::schedule()` to `routes/console.php` for the invite cleanup and the disposable email list update. See [Features](../getting-started/features.md).
 
 The local driver runs the PDS in Docker, so the server needs Docker too. Two optional packages add to it:
 
@@ -34,11 +33,10 @@ The local driver runs the PDS in Docker, so the server needs Docker too. Two opt
 
 ## Upgrading from v0.4
 
-v0.5.0 moved the hosting feature's invites into the invites feature's tables. To upgrade:
+v0.5.0 moved the hosting feature's invites into the [invite codes](../getting-started/invites.md) that are part of auth. To upgrade:
 
-1. Add `Features::invites()` to `atp-appview.features`, next to `Features::hosting()`.
-2. Run `php artisan migrate`. It moves every code from `atp_host_invites` into `atp_invites`, turns each claim into a use, lets each claimed account in, points hosted accounts at the moved codes, and drops `atp_host_invites`.
-3. A driver of your own implements `issueInvite(int $uses = 1, ?string $forAccount = null)`, so it can make codes with several uses and a holder.
+1. Run `php artisan migrate`. It moves every code from `atp_host_invites` into `atp_invites`, turns each claim into a use, lets each claimed account in, points hosted accounts at the moved codes, and drops `atp_host_invites`.
+2. A driver of your own implements `issueInvite(int $uses = 1, ?string $forAccount = null)`, so it can make codes with several uses and a holder.
 
 `Host::signUp()`, `Host::invites()` and `Host::claim()` keep their signatures, and `Hosting\Models\Invite` still answers `did`, `claimed_at` and `isClaimed()`.
 
@@ -81,7 +79,7 @@ The local driver's own settings, such as the port, the image and email, are in [
 
 | Table | Holds |
 |---|---|
-| `atp_invites`, `atp_invite_uses`, `atp_access` | The invite codes, kept by the [invites feature](../trust/invites.md), which hosting requires |
+| `atp_invites`, `atp_invite_uses`, `atp_access` | The [invite codes](../getting-started/invites.md), part of auth, which hosting uses for its sign-ups |
 | `atp_host_accounts` | Every account on the PDS the app knows of, with its handle, status and the app user it belongs to |
 | `atp_host_cursors` | The firehose position for `appview:host:listen` |
 | `atp_host_labelers`, `atp_host_labels` | Followed labelers and their labels on the PDS's accounts |

@@ -58,11 +58,11 @@ class GetTimeline
 
 Start with [Installation](getting-started/installation.md), then [Features](getting-started/features.md) for what an app turns on beyond the core. The docs are grouped by area, and each group has an index of its own:
 
-- **[Getting started](getting-started/README.md)**: [Installation](getting-started/installation.md), [Features](getting-started/features.md), [Auth](getting-started/auth.md)
+- **[Getting started](getting-started/README.md)**: [Installation](getting-started/installation.md), [Features](getting-started/features.md), [Auth](getting-started/auth.md), [Invites](getting-started/invites.md)
 - **[Ingest and index](data/README.md)**: [Ingest](data/ingest.md), [Blocklist](data/blocklist.md), [Index](data/indexing.md), [Retention](data/retention.md)
 - **[Serving](serving/README.md)**: [XRPC](serving/xrpc.md), [Hydrated views](serving/views.md), [Feeds](serving/feeds.md), [Search](serving/search.md)
 - **[Social](social/README.md)**: [Social graph](social/social-graph.md), [Notifications](social/notifications.md), [Realtime](social/realtime.md)
-- **[Trust](trust/README.md)**: [Moderation](trust/moderation.md), [Standing](trust/standing.md), [Claims](trust/claims.md), [Invites](trust/invites.md)
+- **[Trust](trust/README.md)**: [Moderation](trust/moderation.md), [Standing](trust/standing.md), [Claims](trust/claims.md)
 - **[Hosting](hosting/README.md)**: [Running the PDS](hosting/running-the-pds.md), [The web server](hosting/web-server.md), [Drivers](hosting/drivers.md)
 - **[Hosted accounts](accounts/README.md)**: [Sign-up modes](accounts/sign-up-modes.md), [Signing up](accounts/signing-up.md), [Invites and claims](accounts/invites.md), [Password sign-in](accounts/password-sign-in.md)
 - **[PDS hooks and events](pds/README.md)**: [Built-in hooks](pds/hooks.md), [Writing hooks](pds/writing-hooks.md), [Events](pds/events.md), [Event reference](pds/event-reference.md), [Moderation on the PDS](pds/moderation.md), [Moderation rules](pds/moderation-rules.md), [Labels](pds/labels.md)
