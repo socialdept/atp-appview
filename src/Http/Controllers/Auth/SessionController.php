@@ -64,8 +64,17 @@ class SessionController extends Controller
             return response()->json(['message' => 'There is no account here for you.'], 403);
         }
 
-        $guard->login($user, (bool) config('atp-appview.auth.frontend.remember', true));
-        $request->session()->regenerate();
+        // Already signed in as this account, as when several tabs each start
+        // a session for the same new browser session: keep the session and
+        // its ID. A new ID ends the session that other requests from this
+        // browser are still carrying, and their answers then overwrite the
+        // cookie with a guest one. Nothing about access changes, so a new ID
+        // protects nothing here.
+        if (! $this->signedInAs($guard, $user)) {
+            $guard->login($user, (bool) config('atp-appview.auth.frontend.remember', true));
+            $request->session()->regenerate();
+        }
+
         $request->session()->forget([OAuthController::EXCHANGE_KEY, SignOut::REVOKING_KEY]);
 
         return response()->json(['did' => $account['did'], 'handle' => $account['handle']]);
@@ -80,6 +89,11 @@ class SessionController extends Controller
         $signOut->endSession($request);
 
         return response()->json(['ok' => true]);
+    }
+
+    protected function signedInAs(StatefulGuard $guard, Authenticatable $user): bool
+    {
+        return $guard->check() && $guard->id() === $user->getAuthIdentifier();
     }
 
     protected function guard(): StatefulGuard

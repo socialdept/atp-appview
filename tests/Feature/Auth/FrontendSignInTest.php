@@ -266,6 +266,49 @@ class FrontendSignInTest extends TestCase
         $this->assertSame('alice.test', $user->fresh()->handle);
     }
 
+    public function test_starting_a_session_again_for_the_signed_in_account_keeps_the_session(): void
+    {
+        $this->knowAlice();
+        $this->verifies(self::ALICE);
+
+        $this->postJson(route('atp.session.store'), [], ['Authorization' => 'Bearer jwt'])->assertOk();
+        $id = $this->app['session']->getId();
+
+        // Another tab starts one for the same browser session, with its cookie.
+        $this->withCredentials()
+            ->withCookie(config('session.cookie'), $id)
+            ->postJson(route('atp.session.store'), [], ['Authorization' => 'Bearer jwt'])
+            ->assertOk()
+            ->assertExactJson(['did' => self::ALICE, 'handle' => 'alice.test']);
+
+        $this->assertSame($id, $this->app['session']->getId());
+        $this->assertAuthenticatedAs(SignInTestUser::sole(), 'web');
+    }
+
+    public function test_starting_a_session_for_another_account_starts_a_new_one(): void
+    {
+        $this->knowAlice();
+        Resolver::shouldReceive('resolveDid')->with('did:plc:bob', false)->andReturn(DidDocument::fromArray([
+            'id' => 'did:plc:bob',
+            'alsoKnownAs' => ['at://bob.test'],
+            'service' => [['id' => '#atproto_pds', 'type' => 'AtprotoPersonalDataServer', 'serviceEndpoint' => 'https://pds.example']],
+        ]));
+        $this->verifies('did:plc:bob');
+        $this->postJson(route('atp.session.store'), [], ['Authorization' => 'Bearer jwt'])->assertOk();
+        $id = $this->app['session']->getId();
+
+        // The browser moved to another account.
+        $this->verifies(self::ALICE);
+        $this->withCredentials()
+            ->withCookie(config('session.cookie'), $id)
+            ->postJson(route('atp.session.store'), [], ['Authorization' => 'Bearer jwt'])
+            ->assertOk()
+            ->assertExactJson(['did' => self::ALICE, 'handle' => 'alice.test']);
+
+        $this->assertNotSame($id, $this->app['session']->getId());
+        $this->assertAuthenticatedAs(SignInTestUser::where('did', self::ALICE)->sole(), 'web');
+    }
+
     public function test_no_user_is_created_when_provisioning_is_off(): void
     {
         config()->set('atp-appview.auth.provision', 'none');
