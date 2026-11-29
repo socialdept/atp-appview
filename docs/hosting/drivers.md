@@ -49,6 +49,12 @@ $page->hasMore();             // then Host::accounts($page->cursor)
 
 Deactivating an account is the account's own choice in AT Protocol, so the contract leaves it out.
 
+A driver that can list every invite code on its PDS also implements `Hosting\Contracts\ListsInviteCodes`, for `appview:invites:sync`. The local driver does. Without it, the sync says the driver cannot list codes, and everything else works.
+
+```php
+public function inviteCodes(?string $cursor = null, int $limit = 500): array;   // ['codes' => [...], 'cursor' => ?string]
+```
+
 ## Capabilities
 
 Not every PDS can do every action. `capabilities()` says which ones a driver supports, so the app can hide what it cannot do:
