@@ -1,6 +1,6 @@
 # Hosting
 
-The hosting feature lets the app host its own users' Atmosphere accounts on a PDS it runs. The PDS is Bluesky's reference PDS, and atp-appview runs and wires it:
+The hosting feature lets the app host its own users' Atmosphere accounts on a PDS it runs. The PDS is Bluesky's reference PDS, which atp-appview runs and connects to the app:
 
 - **The PDS:** `appview:host:serve` runs the reference PDS in Docker next to the app, writes its settings from the app's config and makes its keys on first start.
 - **Sign-up:** four modes, from open to closed. In the default mode every sign-up gets a single-use invite from the app, so scripts that call the PDS directly cannot make accounts.

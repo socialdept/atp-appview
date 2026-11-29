@@ -7,7 +7,7 @@
 - **Retention:** opt in to keeping the index small: LZ4 compression for stored records on Postgres, pruning old tombstones, collections kept only while recent, and cold records whose bodies are fetched again when read.
 - **XRPC:** serve queries and procedures generated from lexicons, with custom handlers where the default is not enough.
 - **Auth:** one guard that works whether OAuth tokens live on the server or in the browser, with service proxying in both cases.
-- **Hosting:** run a PDS for the app's own users next to the app, with sign-up behind the app's own rules, request hooks, events, labels and moderation.
+- **Hosting:** run a PDS for the app's own users next to the app, with sign-up rules, request hooks, events, labels and moderation for the accounts on it.
 
 It builds on [atp-client](https://github.com/socialdept/atp-client) for OAuth, service auth and forwarding, and on [atp-schema](https://github.com/socialdept/atp-schema) for lexicons.
 

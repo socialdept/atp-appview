@@ -65,7 +65,7 @@ Beyond the core, turn on what your app needs, from feeds and search to moderatio
 ],
 ```
 
-Or host your users' own accounts on a PDS the app runs, with sign-up behind the app's own invites:
+Or host your users' own accounts on a PDS the app runs, where each sign-up needs an invite from the app:
 
 ```php
 use SocialDept\AtpAppview\Facades\Host;

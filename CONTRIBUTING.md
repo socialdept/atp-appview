@@ -81,7 +81,7 @@ vendor/bin/phpunit --group integration
 A failure there is not a bug in this package — it means upstream moved and the
 lexicons need re-pinning.
 
-The group also runs the hosting feature against a real PDS in Docker. It
+The group also runs the hosting feature against the reference PDS in Docker. It
 needs a PLC directory the container can reach, and is skipped without one:
 
 ```bash

@@ -1,7 +1,5 @@
 # Features
 
-Part of the [atp-appview docs](../introduction.md#documentation). Turning parts of the package on and off, scheduling, and writing a feature of your own.
-
 Beyond the core (ingest, the index, XRPC, auth, views and profiles), an AppView turns on features, listed the way Laravel Fortify lists its own:
 
 ```php
@@ -34,7 +32,7 @@ All three ship enabled, and leaving one out turns it off: its tables are not cre
 
 ## Scheduling
 
-Features never schedule work on their own. To run what the enabled features recommend, opt in with one line, or schedule their commands yourself:
+Features add nothing to the schedule unless the app opts in. To run what the enabled features recommend, opt in with one line, or schedule their commands yourself:
 
 ```php
 // routes/console.php
