@@ -18,6 +18,7 @@ Under `auth.invites` in `config/atp-appview.php`:
 | `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
 | `max_available` | `ATP_APPVIEW_INVITES_MAX_AVAILABLE` | `5` | Available earned codes an account can hold at once |
 | `ingest` | `ATP_APPVIEW_INVITES_INGEST` | `all` | With the gate on, `admitted` leaves the records of accounts without access out of the index. See [The index](#the-index) |
+| `xrpc` | | all off | NSIDs for the [XRPC methods](#xrpc-methods) |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
 
 ## Upgrading from v0.4.15
@@ -169,6 +170,27 @@ With the hosting feature, `Host::moderation()->account($did)->denyInvites()` and
 With the gate on and `ingest` set to `admitted`, records from accounts without access are dropped before they are indexed, the way records of banned accounts are. An account that is let in later, with a code, by an operator or off the waitlist, has its records fetched again from Tap. Accounts let in as hosted or existing are let in the first time they are seen, so none of their records are dropped.
 
 Records indexed before the setting changed are not removed.
+
+## XRPC methods
+
+Three methods let a client read and redeem codes for its account, through the account's PDS with service auth or with the app's own session. Each is off until the app gives it an NSID in its own namespace:
+
+```php
+// config/atp-appview.php, under auth.invites
+'xrpc' => [
+    'get_codes' => 'com.example.invite.getCodes',
+    'redeem' => 'com.example.invite.redeemCode',
+    'get_access' => 'com.example.invite.getAccess',
+],
+```
+
+| Key | Type | Auth | What it answers |
+|---|---|---|---|
+| `get_codes` | query | `Required` | `codes`: the account's available codes, making any it has earned first. Each has `code`, `source`, `available`, `maxUses`, `createdAt`, `expiresAt` when it expires, and `uses` with `usedBy` and `usedAt` |
+| `redeem` | procedure | `Identified` | Takes `code`, lets the account in, and answers `state` and `via`. A refused code answers 400 with `InvalidInviteCode` and the reason |
+| `get_access` | query | `Identified` | `gated`, `state` (`admitted`, `waiting`, `revoked` or `none`), `via`, `admittedAt`, `invitedBy` and `invitesAllowed` |
+
+`redeem` and `get_access` use [`Auth::Identified`](../serving/xrpc.md), which serves accounts the gate keeps out, since those are the accounts they are for. A banned account is still refused. A service calling as itself is refused by all three, since only accounts hold codes.
 
 ## Events
 
