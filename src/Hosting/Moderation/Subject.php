@@ -11,6 +11,7 @@ use SocialDept\AtpAppview\Hosting\Exceptions\HostException;
 use SocialDept\AtpAppview\Hosting\HostManager;
 use SocialDept\AtpAppview\Hosting\Labels\Labels;
 use SocialDept\AtpAppview\Hosting\Models\ModerationEvent;
+use SocialDept\AtpAppview\Invites\Invites;
 
 /**
  * An account, a record or a blob, and the actions that can be taken on it.
@@ -73,6 +74,23 @@ class Subject
         $this->meta = $meta + $this->meta;
 
         return $this;
+    }
+
+    /**
+     * The account earns no more codes, and the codes it holds are disabled.
+     */
+    public function denyInvites(): ModerationEvent
+    {
+        app(Invites::class)->deny($this->did);
+
+        return $this->log('deny_invites');
+    }
+
+    public function allowInvites(): ModerationEvent
+    {
+        app(Invites::class)->allow($this->did);
+
+        return $this->log('allow_invites');
     }
 
     public function note(string $note): ModerationEvent

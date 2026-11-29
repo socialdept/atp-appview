@@ -6,11 +6,13 @@ use Closure;
 use SocialDept\AtpAppview\Blocklist\Blocklist;
 use SocialDept\AtpAppview\Ingest\Batch;
 use SocialDept\AtpAppview\Ingest\Events\RecordEvent;
+use SocialDept\AtpAppview\Invites\Invites;
 use SocialDept\AtpAppview\Moderation\AccountActions;
 
 /**
- * Drops records the blocklist covers, and records of banned accounts, so
- * nothing new is indexed for them. Identity events always pass, so handles
+ * Drops records the blocklist covers, records of banned accounts, and, with
+ * auth.invites.ingest set to admitted, records of accounts without access,
+ * so nothing new is indexed for them. Identity events always pass, so handles
  * stay current for blocked repos.
  */
 class DropBlocked
@@ -28,7 +30,14 @@ class DropBlocked
             return $next($batch);
         }
 
-        $banned = array_flip(app(AccountActions::class)->bannedAmong(array_map(fn (RecordEvent $event) => $event->did, $batch->records())));
+        $dids = array_map(fn (RecordEvent $event) => $event->did, $batch->records());
+        $banned = array_flip(app(AccountActions::class)->bannedAmong($dids));
+
+        $invites = app(Invites::class);
+
+        if ($dids !== [] && $invites->ingestsAdmittedOnly()) {
+            $banned += array_flip(array_values(array_diff(array_unique($dids), $invites->admittedAmong($dids))));
+        }
 
         if ($banned === []) {
             return $next($batch);

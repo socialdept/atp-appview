@@ -4,6 +4,7 @@ namespace SocialDept\AtpAppview\Tests\Feature\Hosting;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use SocialDept\AtpAppview\Facades\Host;
 use SocialDept\AtpAppview\Facades\Invites;
@@ -98,6 +99,80 @@ class InviteCodesTest extends HostingTestCase
         $this->assertSame([$given->first()->code, $given->last()->code], $this->pds->disabled);
         // Bob still came in through alice's code.
         $this->assertSame($given->first()->id, Invites::access('did:plc:bob')->invite_id);
+    }
+
+    private function pdsCode(string $code, string $for, string $by, int $available, array $usedBy = [], bool $disabled = false): array
+    {
+        return [
+            'code' => $code, 'available' => $available, 'disabled' => $disabled, 'forAccount' => $for, 'createdBy' => $by,
+            'createdAt' => '2026-11-01T00:00:00.000Z',
+            'uses' => array_map(fn ($did) => ['usedBy' => $did, 'usedAt' => '2026-11-02T00:00:00.000Z'], $usedBy),
+        ];
+    }
+
+    public function test_the_sync_records_codes_made_on_the_pds_without_the_app(): void
+    {
+        $known = Invites::issue();
+        Invites::revoke('did:plc:revoked');
+        $this->pds->codes = [
+            $this->pdsCode($known->code, 'admin', 'admin', 1),
+            $this->pdsCode('pdsadmin-1', 'admin', 'admin', 1, ['did:plc:bob', 'did:plc:revoked']),
+            $this->pdsCode('gift-1', 'did:plc:alice', 'admin', 2),
+            $this->pdsCode('earned-1', 'did:plc:alice', 'did:plc:alice', 0, ['did:plc:carol']),
+            $this->pdsCode('off-1', 'did:plc:alice', 'admin', 1, disabled: true),
+        ];
+
+        $this->artisan('appview:invites:sync')
+            ->expectsOutputToContain('Read 5 codes from the PDS and recorded 4 the app did not have.')
+            ->assertSuccessful();
+
+        $operator = Invite::query()->where('code', 'pdsadmin-1')->sole();
+        $this->assertSame([Invite::ISSUED, null, 3, 2, true], [$operator->source, $operator->owner_did, $operator->max_uses, $operator->uses, $operator->on_pds]);
+        $this->assertSame($operator->id, Invites::access('did:plc:bob')->invite_id);
+        $this->assertSame(Access::REVOKED, Invites::access('did:plc:revoked')->state);
+
+        $this->assertSame(Invite::GIFT, Invite::query()->where('code', 'gift-1')->value('source'));
+        $this->assertSame(['did:plc:alice'], Invites::tree('did:plc:carol')->ancestors());
+        $this->assertSame(Invite::EARNED, Invite::query()->where('code', 'earned-1')->value('source'));
+        $this->assertNotNull(Invite::query()->where('code', 'off-1')->value('disabled_at'));
+
+        // A second run finds nothing new.
+        $this->artisan('appview:invites:sync')->expectsOutputToContain('recorded 0')->assertSuccessful();
+    }
+
+    public function test_codes_the_pds_lists_for_an_account_are_recorded_on_the_way_through(): void
+    {
+        Http::fake(['pds.example.test/*' => Http::response(['codes' => [$this->pdsCode('listed-1', 'did:plc:alice', 'admin', 1)]])]);
+        $this->app['config']->set('atp-appview.hosting.local.url', 'http://pds.example.test');
+
+        $this->call('GET', '/atp-appview/pds/xrpc/com.atproto.server.getAccountInviteCodes')->assertOk()->assertJsonPath('codes.0.code', 'listed-1');
+
+        $this->assertSame('did:plc:alice', Invite::query()->where('code', 'listed-1')->value('owner_did'));
+    }
+
+    public function test_revoking_a_branch_with_takedown_takes_down_its_hosted_accounts(): void
+    {
+        $code = Invites::give('did:plc:alice')->first()->code;
+        $this->pds->signUpWith($code, 'did:plc:bob', 'bob.example.test');
+        Host::claim('did:plc:bob');
+        Invites::redeem(Invites::give('did:plc:alice')->first()->code, 'did:plc:elsewhere');
+
+        Invites::branch('did:plc:alice')->revoke(reason: 'Spam wave', takedown: true);
+
+        $this->assertSame([['account', 'did:plc:bob', true]], $this->pds->subjects);
+        $this->assertSame(Access::REVOKED, Invites::access('did:plc:elsewhere')->state);
+    }
+
+    public function test_denying_invites_from_moderation_is_logged(): void
+    {
+        Invites::admit('did:plc:alice');
+        Invites::give('did:plc:alice');
+
+        $event = Host::moderation()->account('did:plc:alice')->because('Codes sold')->denyInvites();
+
+        $this->assertSame(['deny_invites', 'Codes sold'], [$event->action, $event->reason]);
+        $this->assertCount(0, Invites::of('did:plc:alice'));
+        $this->assertSame('allow_invites', Host::moderation()->account('did:plc:alice')->allowInvites()->action);
     }
 
     public function test_the_old_hosting_invites_move_into_the_shared_tables(): void

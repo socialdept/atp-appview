@@ -380,6 +380,54 @@ class Invites
      *
      * @return Builder<Access>
      */
+    /**
+     * Whether the index leaves out the records of accounts without access.
+     */
+    public function ingestsAdmittedOnly(): bool
+    {
+        return $this->gated() && config('atp-appview.auth.invites.ingest', 'all') === 'admitted';
+    }
+
+    /**
+     * The accounts among $dids that have access, as admits() answers for
+     * each, with one query for those already let in or turned away.
+     *
+     * @param  array<int, string>  $dids
+     * @return list<string>
+     */
+    public function admittedAmong(array $dids): array
+    {
+        $dids = array_values(array_unique($dids));
+
+        if (! $this->gated()) {
+            return $dids;
+        }
+
+        $states = Access::query()->whereIn('did', $dids)->pluck('state', 'did')->all();
+
+        return array_values(array_filter($dids, fn (string $did) => match ($states[$did] ?? null) {
+            Access::ADMITTED => true,
+            Access::REVOKED, Access::WAITING => false,
+            default => $this->admits($did),
+        }));
+    }
+
+    /**
+     * Where an account sits in the invite tree.
+     */
+    public function tree(string $did): InviteTree
+    {
+        return new InviteTree($did, Access::query()->find($did));
+    }
+
+    /**
+     * Everyone an account brought in, to act on together.
+     */
+    public function branch(string $did): InviteBranch
+    {
+        return new InviteBranch($this, $did);
+    }
+
     public function waiting(): Builder
     {
         return Access::query()->where('state', Access::WAITING);

@@ -10,8 +10,11 @@ use SocialDept\AtpAppview\Hosting\Data\Capabilities;
 /**
  * A PDS in memory: invites, the accounts that used them, and the calls made.
  */
-class FakeDriver implements HostDriver
+class FakeDriver implements HostDriver, \SocialDept\AtpAppview\Hosting\Contracts\ListsInviteCodes
 {
+    /** @var list<array<string, mixed>> Codes the PDS lists, in pages of two */
+    public array $codes = [];
+
     /** @var list<string> */
     public array $issued = [];
 
@@ -46,6 +49,14 @@ class FakeDriver implements HostDriver
         $this->issuedFor[] = [$uses, $forAccount];
 
         return $this->issued[] = 'code-'.(count($this->issued) + 1);
+    }
+
+    public function inviteCodes(?string $cursor = null, int $limit = 500): array
+    {
+        $offset = (int) $cursor;
+        $page = array_slice($this->codes, $offset, 2);
+
+        return ['codes' => $page, 'cursor' => $offset + 2 < count($this->codes) ? (string) ($offset + 2) : null];
     }
 
     public function disableInvites(array $codes): void

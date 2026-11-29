@@ -146,6 +146,12 @@ return [
             // What a code made by the app starts with, then two groups of five
             // letters and digits. With the hosting feature, the PDS names them.
             'prefix' => env('ATP_APPVIEW_INVITES_PREFIX'),
+
+            // What the index takes in while the gate is on. 'all' indexes
+            // every account. 'admitted' leaves out the records of accounts
+            // without access, and fetches an account's records again once it
+            // is let in.
+            'ingest' => env('ATP_APPVIEW_INVITES_INGEST', 'all'),
         ],
     ],
 
