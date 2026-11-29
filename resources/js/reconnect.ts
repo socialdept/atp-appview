@@ -189,7 +189,9 @@ async function rebuild(session: AtpSession): Promise<boolean> {
     rebuilding.add(session.did);
 
     try {
-        await startServerSession(session.did);
+        // Another tab or flow may be starting it right now, for the same
+        // change this tab noticed.
+        await startServerSession(session.did, { reuse: true });
 
         return true;
     } catch {

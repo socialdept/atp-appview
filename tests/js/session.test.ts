@@ -320,6 +320,80 @@ describe('withSession', () => {
     });
 });
 
+describe('startServerSession', () => {
+    // A rebuild tries each account once until something changes.
+    beforeEach(() => reconnected());
+    afterEach(() => reconnected());
+
+    it('lets a rebuild wait for a start already running, then reuse it', async () => {
+        store();
+        let finish!: () => void;
+        vouch.mockImplementationOnce(
+            () => new Promise<undefined>((done) => (finish = () => done(undefined))),
+        );
+
+        // A sign-in starts the server session, and the sync notices the
+        // new browser session while that start is still out.
+        const signIn = session.startServerSession(DID);
+        const rebuilt = reconcile(null);
+        await new Promise((tick) => setTimeout(tick, 0));
+        finish();
+        await signIn;
+
+        expect(await rebuilt).toBe('reload');
+        expect(vouch).toHaveBeenCalledOnce();
+    });
+
+    it('always starts one when signing in', async () => {
+        store();
+
+        await session.startServerSession(DID);
+        await session.startServerSession(DID);
+
+        expect(vouch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not reuse a start for another account', async () => {
+        store();
+        session.saveSession({
+            ...session.currentSession()!,
+            did: 'did:plc:bob',
+            handle: 'bob.test',
+        });
+        keys.set('did:plc:bob', { privateKey: 'k', publicJwk: {} });
+        await session.startServerSession('did:plc:bob');
+        session.setActive(DID);
+
+        expect(await reconcile(null)).toBe('reload');
+        expect(vouch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not reuse a start once the browser signed out', async () => {
+        store();
+        await session.startServerSession(DID);
+        await session.forgetSession(DID);
+        store();
+
+        expect(await reconcile(null)).toBe('reload');
+        expect(vouch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not reuse an old start', async () => {
+        store();
+        await session.startServerSession(DID);
+        const later = Date.now() + 16_000;
+        vi.spyOn(Date, 'now').mockReturnValue(later);
+
+        try {
+            expect(await reconcile(null)).toBe('reload');
+        } finally {
+            vi.mocked(Date.now).mockRestore();
+        }
+
+        expect(vouch).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe('reconcile', () => {
     it('rebuilds the server session from the browser one', async () => {
         store();

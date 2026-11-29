@@ -8,8 +8,7 @@ import {
     storeKeyPair,
 } from './dpop-keys';
 import { appFetch, clientAssertion, errorMessage } from './http';
-import { vouchFor } from './server-session';
-import { saveSession } from './session';
+import { saveSession, startServerSession } from './session';
 import type { AtpSession } from './session';
 
 /**
@@ -342,16 +341,12 @@ export async function completeSignIn(flow: CallbackFlow): Promise<AtpSession> {
 
     saveSession(session);
 
-    const signingKey = await getDpopKeyHandle(did);
-
-    if (!signingKey) {
+    if (!(await getDpopKeyHandle(did))) {
         throw new Error('Could not keep your sign-in key in this browser.');
     }
 
-    await vouchFor(
-        { did, pds: session.pds, accessToken: session.tokens.accessToken },
-        signingKey,
-    );
+    // One start at a time across tabs: the others notice the new session too.
+    await startServerSession(did);
 
     return session;
 }
