@@ -180,7 +180,7 @@ $actions->history($did);
 
 **Discovery.** `RecordQuery` leaves records that need review out of anything across accounts and keeps them in `by($did)`. Default XRPC lists do the same without a repo. Use `Record::discoverable()` for your own feeds and search.
 
-**PDS hosts.** The PDSes the operator runs go in `config/atp-appview/pds.php`, each with a driver. `admin` speaks a stock PDS's admin API with its admin password. Another host implements `SocialDept\AtpAppview\Pds\Contracts\PdsDriver` (`takedown`, `restore`, `takenDown`).
+**PDS hosts.** The PDSes the operator runs go in `config/atp-appview/pds.php`, each with a driver. `admin` speaks a stock PDS's admin API with its admin password. Another host implements `SocialDept\AtpAppview\Pds\Contracts\PdsDriver` (`takedown`, `restore`, `takenDown`). With the [hosting feature](../hosting/README.md) on, its own PDS is listed for you with the `hosted` driver, which takes accounts down through the hosting feature's driver, so it needs no admin password here.
 
 ```dotenv
 ATP_APPVIEW_PDS_URL=https://pds.example.com

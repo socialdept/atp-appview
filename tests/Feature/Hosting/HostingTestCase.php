@@ -40,7 +40,8 @@ abstract class HostingTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        if (is_dir($this->scratch)) {
+        // Unset when a test was skipped before setUp() ran.
+        if (isset($this->scratch) && is_dir($this->scratch)) {
             exec('rm -rf '.escapeshellarg($this->scratch));
         }
 

@@ -44,7 +44,10 @@ class LocalPdsTest extends HostingTestCase
 
     protected function tearDown(): void
     {
-        exec('docker rm -f '.escapeshellarg($this->container).' 2>/dev/null');
+        // Unset when the test was skipped before starting a container.
+        if (isset($this->container)) {
+            exec('docker rm -f '.escapeshellarg($this->container).' 2>/dev/null');
+        }
 
         parent::tearDown();
     }

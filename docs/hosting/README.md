@@ -6,6 +6,7 @@ The hosting feature lets the app host its own users' Atmosphere accounts on a PD
 - **Sign-up:** four modes, from open to closed. In the default mode every sign-up gets a single-use invite from the app, so scripts that call the PDS directly cannot make accounts.
 - **Request hooks:** the web server sends chosen XRPC methods through the app before they reach the PDS, so the app can refuse reserved handles, disposable email addresses and bad invite codes, or add rules of its own.
 - **Password sign-in:** the PDS's accounts sign in to the app with their password, in the app's own form.
+- **A host the operator runs:** the PDS is listed in `pds.hosts`, so its accounts count as hosted here and an identity's takedown reaches the PDS. See [Moderation](../trust/moderation.md).
 - **Events:** record writes, account changes and handle changes become Laravel events, from the proxy or from the PDS's own firehose.
 - **Labels and moderation:** follow labelers, and take down, restore, tag and note accounts, records and blobs, with every action logged and rules that act on events as code.
 - **Drivers:** the local driver runs the PDS on the app's own server. When the app outgrows that, a managed host such as [Protobase](https://protobase.at) can run it instead, on the same hostname, with no identity changes.
