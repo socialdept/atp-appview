@@ -121,6 +121,32 @@ return [
                 ['key' => 'bluesky', 'name' => 'Bluesky', 'server' => 'https://bsky.social'],
             ],
         ],
+
+        // Invite codes, and the gate they open. With the gate on, an
+        // Atmosphere account needs access to sign in and to call the app as a
+        // viewer. It gets access by redeeming a code, from an operator, or
+        // automatically: users the app already had when the gate went up, and
+        // accounts on the hosting feature's PDS. Accounts turned away wait on
+        // a list. With the gate off, codes still work for sign-ups on the
+        // hosting PDS, and accounts can still earn and pass them on.
+        'invites' => [
+            'gate' => (bool) env('ATP_APPVIEW_INVITES_GATE', false),
+            'admit_existing' => true,
+            'admit_hosted' => true,
+            'waitlist' => true,
+
+            // How often each account that is let in earns a code to pass on,
+            // as a date interval such as '14 days'. Null earns none. Earning
+            // counts from when the account was let in, or from earn_since when
+            // that is later, and stops at max_available available earned codes.
+            'earn_every' => env('ATP_APPVIEW_INVITES_EARN_EVERY'),
+            'earn_since' => env('ATP_APPVIEW_INVITES_EARN_SINCE'),
+            'max_available' => (int) env('ATP_APPVIEW_INVITES_MAX_AVAILABLE', 5),
+
+            // What a code made by the app starts with, then two groups of five
+            // letters and digits. With the hosting feature, the PDS names them.
+            'prefix' => env('ATP_APPVIEW_INVITES_PREFIX'),
+        ],
     ],
 
     /*

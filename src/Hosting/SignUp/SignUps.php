@@ -12,6 +12,7 @@ use SocialDept\AtpAppview\Hosting\Events\AccountClaimed;
 use SocialDept\AtpAppview\Hosting\Exceptions\ClaimRefused;
 use SocialDept\AtpAppview\Hosting\Models\HostedAccount;
 use SocialDept\AtpAppview\Hosting\Models\Invite;
+use SocialDept\AtpAppview\Invites\Invites as InviteCodes;
 
 /**
  * Links new accounts to their users, and retires invites nobody used.
@@ -78,7 +79,6 @@ class SignUps
             $hosted->handle = $account->handle;
 
             if ($invite) {
-                $invite->forceFill(['did' => $account->did, 'claimed_at' => now()])->save();
                 $hosted->invite()->associate($invite);
             }
 
@@ -92,6 +92,12 @@ class SignUps
 
             return $hosted;
         });
+
+        // The use the PDS accepted, recorded on the code, which also lets the
+        // new account in past the invite gate.
+        if ($invite) {
+            app(InviteCodes::class)->recordSignUp($invite, $account->did);
+        }
 
         $this->events->dispatch(new AccountClaimed($hosted));
 
@@ -116,7 +122,11 @@ class SignUps
             });
         }
 
+        // Codes made for one sign-up and never used are forgotten once
+        // disabled long enough. Codes someone used stay, as the invite tree.
         $deleted = Invite::query()
+            ->where('uses', 0)
+            ->whereIn('source', [Invite::SIGNUP, Invite::ISSUED])
             ->whereNotNull('disabled_at')
             ->where('disabled_at', '<=', now()->subDays($deleteAfterDays))
             ->delete();

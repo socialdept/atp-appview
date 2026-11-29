@@ -22,7 +22,7 @@ use SocialDept\AtpAppview\Features;
 ],
 ```
 
-Its settings are in `config/atp-appview/hosting.php`, published with the rest of the config by `php artisan vendor:publish --tag=atp-appview-config`. Run `php artisan migrate` for its tables, and add `Features::schedule()` to `routes/console.php` for the invite cleanup and the disposable email list update. See [Features](../getting-started/features.md).
+Its sign-up codes are [invite codes](../getting-started/invites.md), part of auth, so one code works for a sign-up on the PDS and a sign-in with any account. Its settings are in `config/atp-appview/hosting.php`, published with the rest of the config by `php artisan vendor:publish --tag=atp-appview-config`. Run `php artisan migrate` for its tables, and add `Features::schedule()` to `routes/console.php` for the invite cleanup and the disposable email list update. See [Features](../getting-started/features.md).
 
 The local driver runs the PDS in Docker, so the server needs Docker too. Two optional packages add to it:
 
@@ -30,6 +30,15 @@ The local driver runs the PDS in Docker, so the server needs Docker too. Two opt
 |---|---|
 | `socialdept/atp-signals` (^2.3.3) | Events from the PDS's firehose (`appview:host:listen`) and live labels (`appview:host:labels`). Needs `ext-gmp`. |
 | `socialdept/atp-cbor` (^0.2.3) | Checking label signatures (`hosting.labels.verify_signatures`). Needs `ext-gmp`. |
+
+## Upgrading from v0.4
+
+v0.5.0 moved the hosting feature's invites into the [invite codes](../getting-started/invites.md) that are part of auth. To upgrade:
+
+1. Run `php artisan migrate`. It moves every code from `atp_host_invites` into `atp_invites`, turns each claim into a use, lets each claimed account in, points hosted accounts at the moved codes, and drops `atp_host_invites`.
+2. A driver of your own implements `issueInvite(int $uses = 1, ?string $forAccount = null)`, so it can make codes with several uses and a holder.
+
+`Host::signUp()`, `Host::invites()` and `Host::claim()` keep their signatures, and `Hosting\Models\Invite` still answers `did`, `claimed_at` and `isClaimed()`.
 
 ## Addresses
 
@@ -70,7 +79,7 @@ The local driver's own settings, such as the port, the image and email, are in [
 
 | Table | Holds |
 |---|---|
-| `atp_host_invites` | Invites the app issued, who they are for, who issued them, and when they expire, were claimed and were disabled |
+| `atp_invites`, `atp_invite_uses`, `atp_access` | The [invite codes](../getting-started/invites.md), part of auth, which hosting uses for its sign-ups |
 | `atp_host_accounts` | Every account on the PDS the app knows of, with its handle, status and the app user it belongs to |
 | `atp_host_cursors` | The firehose position for `appview:host:listen` |
 | `atp_host_labelers`, `atp_host_labels` | Followed labelers and their labels on the PDS's accounts |

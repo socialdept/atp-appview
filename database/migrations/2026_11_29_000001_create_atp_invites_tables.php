@@ -6,9 +6,14 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    public function getConnection(): ?string
+    {
+        return config('atp-appview.index.connection');
+    }
+
     public function up(): void
     {
-        Schema::create('atp_invites', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->create('atp_invites', function (Blueprint $table) {
             $table->id();
             $table->string('code')->unique();
             // issued by the app, gifted to an account, or earned by one.
@@ -26,7 +31,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('atp_invite_uses', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->create('atp_invite_uses', function (Blueprint $table) {
             $table->id();
             $table->foreignId('invite_id')->constrained('atp_invites')->cascadeOnDelete();
             $table->string('did')->index();
@@ -35,7 +40,7 @@ return new class extends Migration
             $table->timestamp('used_at');
         });
 
-        Schema::create('atp_access', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->create('atp_access', function (Blueprint $table) {
             $table->string('did')->primary();
             $table->string('handle')->nullable();
             // waiting, admitted or revoked.
@@ -56,8 +61,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('atp_access');
-        Schema::dropIfExists('atp_invite_uses');
-        Schema::dropIfExists('atp_invites');
+        Schema::connection($this->getConnection())->dropIfExists('atp_access');
+        Schema::connection($this->getConnection())->dropIfExists('atp_invite_uses');
+        Schema::connection($this->getConnection())->dropIfExists('atp_invites');
     }
 };

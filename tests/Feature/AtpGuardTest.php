@@ -130,11 +130,10 @@ class AtpGuardTest extends TestCase
     protected function behindTheInviteGate(): void
     {
         config([
-            'atp-appview.features' => [...(array) config('atp-appview.features'), \SocialDept\AtpAppview\Features\Invites::class],
-            'atp-appview.invites.gate' => true,
-            'atp-appview.invites.admit_existing' => false,
+            'atp-appview.auth.invites.gate' => true,
+            'atp-appview.auth.invites.admit_existing' => false,
         ]);
-        $this->artisan('migrate', ['--path' => realpath(__DIR__.'/../../database/migrations/invites'), '--realpath' => true])->run();
+        $this->artisan('migrate')->run();
     }
 
     public function test_behind_the_invite_gate_an_account_without_access_is_nobody(): void

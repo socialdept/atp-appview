@@ -35,7 +35,6 @@ class MigrationsTest extends TestCase
             Features::spaces(),
             Features::claims(),
             Features::hosting(),
-            Features::invites(),
         ]);
     }
 

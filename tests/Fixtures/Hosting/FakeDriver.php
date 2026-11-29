@@ -38,8 +38,13 @@ class FakeDriver implements HostDriver
         return $this->capabilities;
     }
 
-    public function issueInvite(): string
+    /** @var list<array{0: int, 1: string|null}> */
+    public array $issuedFor = [];
+
+    public function issueInvite(int $uses = 1, ?string $forAccount = null): string
     {
+        $this->issuedFor[] = [$uses, $forAccount];
+
         return $this->issued[] = 'code-'.(count($this->issued) + 1);
     }
 

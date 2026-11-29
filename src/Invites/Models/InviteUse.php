@@ -25,6 +25,11 @@ class InviteUse extends Model
 
     protected $guarded = [];
 
+    public function getConnectionName(): ?string
+    {
+        return config('atp-appview.index.connection') ?? parent::getConnectionName();
+    }
+
     protected $casts = ['used_at' => 'datetime'];
 
     public function invite(): BelongsTo

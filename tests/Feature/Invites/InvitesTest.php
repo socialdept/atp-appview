@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use SocialDept\AtpAppview\AtpAppviewServiceProvider;
 use SocialDept\AtpAppview\Facades\Invites;
-use SocialDept\AtpAppview\Features;
 use SocialDept\AtpAppview\Invites\Events\AccessGranted;
 use SocialDept\AtpAppview\Invites\Events\AccountWaitlisted;
 use SocialDept\AtpAppview\Invites\Events\InviteRedeemed;
@@ -49,8 +48,7 @@ class InvitesTest extends TestCase
         $app['config']->set('auth.providers.users.model', InviteTestUser::class);
         $app['config']->set('atp-client.service_auth.audience', self::AUDIENCE);
         $app['config']->set('atp-appview.auth.frontend.session_method', self::METHOD);
-        $app['config']->set('atp-appview.features', [Features::invites()]);
-        $app['config']->set('atp-appview.invites.gate', true);
+        $app['config']->set('atp-appview.auth.invites.gate', true);
     }
 
     protected function defineRoutes($router): void
@@ -215,7 +213,7 @@ class InvitesTest extends TestCase
 
     public function test_the_gate_off_lets_everyone_in(): void
     {
-        config(['atp-appview.invites.gate' => false]);
+        config(['atp-appview.auth.invites.gate' => false]);
 
         $this->startServerSession()->assertOk();
         $this->assertTrue(Invites::admits('did:plc:anyone'));

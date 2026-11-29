@@ -108,6 +108,9 @@ class AtpAppviewServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // Invite codes and the gate they open are part of auth.
+        $this->app->singleton(\SocialDept\AtpAppview\Invites\Invites::class);
+
         $this->mergeConfig();
 
         // Features load the first time they are asked for, at boot at the
@@ -244,6 +247,8 @@ class AtpAppviewServiceProvider extends ServiceProvider
                 RoutesCommand::class,
                 StatsCommand::class,
                 UnblockCommand::class,
+                \SocialDept\AtpAppview\Console\InvitesIssueCommand::class,
+                \SocialDept\AtpAppview\Console\InvitesAdmitCommand::class,
             ]);
 
             $this->commands($this->app->make(AppView::class)->commandClasses());

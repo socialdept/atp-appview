@@ -2,65 +2,39 @@
 
 namespace SocialDept\AtpAppview\Hosting\Models;
 
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use SocialDept\AtpAppview\Invites\Models\Invite as InviteCode;
 
 /**
- * A single-use invite code the application issued, for the user it was issued to.
+ * An invite code as the hosting feature sees it: one of the invites
+ * feature's codes, kept in atp_invites, with the names hosting code has
+ * always used. `did` and `claimed_at` are the first account that used it,
+ * and when.
  *
- * @property int $id
- * @property string $code
- * @property \Illuminate\Support\Carbon $expires_at
- * @property string|null $did
- * @property \Illuminate\Support\Carbon|null $claimed_at
- * @property \Illuminate\Support\Carbon|null $disabled_at
+ * @property-read string|null $did
+ * @property-read \Illuminate\Support\Carbon|null $claimed_at
  */
-class Invite extends Model
+class Invite extends InviteCode
 {
-    protected $table = 'atp_host_invites';
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'expires_at' => 'datetime',
-        'claimed_at' => 'datetime',
-        'disabled_at' => 'datetime',
-    ];
-
-    public function getConnectionName(): ?string
-    {
-        return config('atp-appview.hosting.database.connection') ?? parent::getConnectionName();
-    }
-
-    public function user(): MorphTo
-    {
-        return $this->morphTo();
-    }
-
     public function invitedBy(): MorphTo
     {
-        return $this->morphTo();
-    }
-
-    public function isExpired(): bool
-    {
-        return $this->expires_at->isPast();
+        return $this->morphTo('issued_by', 'issued_by_type', 'issued_by_id');
     }
 
     public function isClaimed(): bool
     {
-        return $this->claimed_at !== null;
+        return $this->uses > 0;
     }
 
-    /**
-     * Expired, never claimed, and still usable on the PDS.
-     *
-     * @param  Builder<self>  $query
-     * @return Builder<self>
-     */
-    public function scopeToDisable(Builder $query): Builder
+    public function getDidAttribute(): ?string
     {
-        return $query->whereNull('claimed_at')->whereNull('disabled_at')->where('expires_at', '<=', now());
+        return $this->redemptions()->oldest('id')->value('did');
+    }
+
+    public function getClaimedAtAttribute(): ?\Illuminate\Support\Carbon
+    {
+        $at = $this->redemptions()->oldest('id')->value('used_at');
+
+        return $at === null ? null : \Illuminate\Support\Carbon::parse($at);
     }
 }

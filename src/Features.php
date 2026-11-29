@@ -142,10 +142,12 @@ class Features
     }
 
     /**
-     * An invite gate for every Atmosphere account: codes, access and a
-     * waitlist.
+     * Kept so a features list from v0.4.15 still loads. Invites are part of
+     * auth now, configured under atp-appview.auth.invites.
      *
-     * @param  array<string, mixed>  $options  Over atp-appview.invites
+     * @deprecated
+     *
+     * @param  array<string, mixed>  $options  Ignored
      */
     public static function invites(array $options = []): string
     {

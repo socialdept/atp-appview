@@ -25,9 +25,12 @@ class LocalDriver implements HostDriver
         return Capabilities::all();
     }
 
-    public function issueInvite(): string
+    public function issueInvite(int $uses = 1, ?string $forAccount = null): string
     {
-        return (string) $this->client->post('com.atproto.server.createInviteCode', ['useCount' => 1])['code'];
+        return (string) $this->client->post('com.atproto.server.createInviteCode', [
+            'useCount' => max(1, $uses),
+            ...($forAccount === null ? [] : ['forAccount' => $forAccount]),
+        ])['code'];
     }
 
     public function disableInvites(array $codes): void

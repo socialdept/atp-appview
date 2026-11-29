@@ -2,18 +2,11 @@
 
 An invite gate lets an app open to Atmosphere accounts a few at a time. With the gate on, an account needs access to sign in and to call the app as a viewer. It gets access by redeeming an invite code, from an operator, or automatically, and every account turned away is kept on a waitlist.
 
-Invites is a [feature](../getting-started/features.md), `Features::invites()`, off unless listed. It adds `atp_invites`, `atp_invite_uses` and `atp_access`. The gate itself is off until `ATP_APPVIEW_INVITES_GATE=true`, so an app can make codes before it turns the gate on.
-
-```php
-// config/atp-appview.php
-'features' => [
-    Features::invites(),
-],
-```
+Invites are part of auth. The codes, their tables and the commands are always there, and the gate is off until `ATP_APPVIEW_INVITES_GATE=true`, so an app can make codes, and accounts can hold and pass them on, before it turns the gate on.
 
 ## Settings
 
-`config/atp-appview/invites.php`:
+Under `auth.invites` in `config/atp-appview.php`:
 
 | Setting | Env | Default | What it does |
 |---|---|---|---|
@@ -21,7 +14,18 @@ Invites is a [feature](../getting-started/features.md), `Features::invites()`, o
 | `admit_existing` | | `true` | Users the app already has are let in the first time they are seen |
 | `admit_hosted` | | `true` | Accounts on the [hosting feature](../hosting/README.md)'s PDS are let in, since they needed a code to sign up |
 | `waitlist` | | `true` | Accounts turned away are recorded as waiting |
+| `earn_every` | `ATP_APPVIEW_INVITES_EARN_EVERY` | `null` | How often each account that is let in earns a code to pass on, as `14 days`. Null earns none |
+| `earn_since` | `ATP_APPVIEW_INVITES_EARN_SINCE` | `null` | A date earning counts from, when later than the day the account was let in |
+| `max_available` | `ATP_APPVIEW_INVITES_MAX_AVAILABLE` | `5` | Available earned codes an account can hold at once |
 | `prefix` | `ATP_APPVIEW_INVITES_PREFIX` | the app's name | What the app's codes start with, as `example-a1b2c-d3e4f` |
+
+## Upgrading from v0.4.15
+
+v0.4.15 shipped invites as a feature. Since v0.5.0 they are part of auth:
+
+- `Features::invites()` does nothing now and can come out of `atp-appview.features`.
+- A published `config/atp-appview/invites.php` is no longer read. Move its settings under `auth.invites` in `config/atp-appview.php`. The env names are the same.
+- The tables and the migrations that made them are unchanged.
 
 ## Where the gate applies
 
@@ -84,6 +88,31 @@ try {
 }
 ```
 
+## Codes accounts hold
+
+People can invite others with codes of their own: codes they earn on an interval, and codes an operator gives them. Either kind belongs to the account (`owner_did`), so every account it brings in is recorded under it.
+
+```php
+Invites::of('did:plc:alice');                         // alice's available codes, making any she has earned since the last read
+Invites::give('did:plc:alice', count: 3, uses: 1);    // three codes for alice to pass on
+Invites::deny('did:plc:alice');                       // she earns no more, and her available codes are disabled
+Invites::allow('did:plc:alice');                      // she earns again
+```
+
+With `earn_every` set, an account earns one code per interval since it was let in, or since `earn_since` when that is later, and never holds more than `max_available` available earned codes. Codes are made when they are read, so nothing runs on a schedule. Given codes do not count toward what an account earns. With the gate off, an account starts earning the first time its codes are read.
+
+When an account is deleted, it stays in the tree with everyone it brought in, and its available codes are disabled. For an account on the hosting feature's PDS that happens when the deletion is reported. For any other account, a code it held is disabled the first time someone tries it after the index has seen the account deleted.
+
+## Codes with the hosting feature
+
+With the [hosting feature](../hosting/README.md) on, the PDS makes every code, so a code works both ways: to make an account on the app's PDS, or to sign in with an account that already exists. The hosting feature's sign-up codes live in the same table.
+
+- A sign-up on the PDS checks the code here first, then the PDS spends its own copy. The use is recorded (`path: sign_up`) and the new account is let in.
+- A sign-in with a code records its use (`path: sign_in`). When that spends the code's last use, its copy on the PDS is disabled, so it cannot also make an account.
+- A code given to or earned by an account is made on the PDS with that account as its holder, which the PDS records too.
+
+Uses are counted in the app's table, and every sign-up is checked against that count before the PDS sees the request.
+
 ## Access and the waitlist
 
 ```php
@@ -111,5 +140,8 @@ Each account's row in `atp_access` says how it got in (`via`): `invite`, `operat
 | `AccessGranted` | an account is let in, however | `access` |
 | `AccessRevoked` | an account is turned away again | `access` |
 | `AccountWaitlisted` | an account is turned away for the first time | `access` |
+| `InvitesGiven` | an account is given codes | `did`, `invites` |
+| `InvitesAllowed` | an account may earn and give codes again | `access` |
+| `InvitesDenied` | an account may no longer earn or give codes | `access` |
 
 All are in `SocialDept\AtpAppview\Invites\Events`.

@@ -16,7 +16,7 @@ use SocialDept\AtpAppview\Hosting\HostManager;
  * @method static \SocialDept\AtpAppview\Hosting\Labels\Labels labels()
  * @method static \SocialDept\AtpAppview\Hosting\Moderation\Moderation moderation()
  * @method static \SocialDept\AtpAppview\Hosting\Data\Capabilities capabilities()
- * @method static string issueInvite()
+ * @method static string issueInvite(int $uses = 1, ?string $forAccount = null)
  * @method static void disableInvites(list<string> $codes)
  * @method static \SocialDept\AtpAppview\Hosting\Data\Account|null account(string $did)
  * @method static \SocialDept\AtpAppview\Hosting\Data\AccountPage accounts(?string $cursor = null, int $limit = 100)

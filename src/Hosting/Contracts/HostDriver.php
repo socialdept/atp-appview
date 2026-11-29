@@ -15,9 +15,11 @@ interface HostDriver
     public function capabilities(): Capabilities;
 
     /**
-     * Make an invite code that signs up one account.
+     * Make an invite code that signs up `$uses` accounts. `$forAccount` is
+     * the account the code belongs to, for codes accounts pass on, which the
+     * PDS records as its holder.
      */
-    public function issueInvite(): string;
+    public function issueInvite(int $uses = 1, ?string $forAccount = null): string;
 
     /**
      * @param  list<string>  $codes
