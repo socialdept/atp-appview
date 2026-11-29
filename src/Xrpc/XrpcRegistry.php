@@ -11,6 +11,9 @@ use SocialDept\AtpAppview\Views\View;
 use SocialDept\AtpAppview\Xrpc\Attributes\Xrpc;
 use SocialDept\AtpAppview\Xrpc\Handlers\DefaultProcedureHandler;
 use SocialDept\AtpAppview\Xrpc\Handlers\DefaultQueryHandler;
+use SocialDept\AtpAppview\Xrpc\Handlers\GetInviteAccessHandler;
+use SocialDept\AtpAppview\Xrpc\Handlers\GetInviteCodesHandler;
+use SocialDept\AtpAppview\Xrpc\Handlers\RedeemInviteCodeHandler;
 use SocialDept\AtpAppview\Xrpc\Handlers\SyncRecordHandler;
 use SocialDept\AtpAppview\Xrpc\Handlers\ViewQueryHandler;
 use SocialDept\AtpSchema\Data\LexiconDocument;
@@ -142,6 +145,17 @@ class XrpcRegistry
 
         if (is_string($sync = config('atp-appview.xrpc.sync_record')) && $sync !== '' && ! isset($routes[$sync])) {
             $routes[$sync] = ['handler' => SyncRecordHandler::class, 'auth' => Auth::Required, 'collection' => null, 'attribute' => null];
+        }
+
+        // Invite methods, each under the NSID the app gives it.
+        foreach ([
+            'get_codes' => [GetInviteCodesHandler::class, 'query', Auth::Required],
+            'redeem' => [RedeemInviteCodeHandler::class, 'procedure', Auth::Identified],
+            'get_access' => [GetInviteAccessHandler::class, 'query', Auth::Identified],
+        ] as $key => [$handler, $type, $auth]) {
+            if (is_string($nsid = config("atp-appview.auth.invites.xrpc.{$key}")) && $nsid !== '' && ! isset($routes[$nsid])) {
+                $routes[$nsid] = ['handler' => $handler, 'auth' => $auth, 'collection' => null, 'attribute' => null, 'feature' => $type];
+            }
         }
 
         // Methods enabled features serve.

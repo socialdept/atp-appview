@@ -31,7 +31,7 @@ class ResolveViewer
         }
 
         try {
-            $viewer = $guard->viewer($method);
+            $viewer = $guard->viewer($method, gated: $requirement !== 'identified');
         } catch (ServiceAuthException $e) {
             return $this->error($e->status, $e->error, $e->getMessage());
         }

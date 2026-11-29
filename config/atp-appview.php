@@ -152,6 +152,16 @@ return [
             // without access, and fetches an account's records again once it
             // is let in.
             'ingest' => env('ATP_APPVIEW_INVITES_INGEST', 'all'),
+
+            // XRPC methods, each off until given an NSID in the app's own
+            // namespace. get_codes answers for accounts that are let in.
+            // redeem and get_access also answer for accounts the gate keeps
+            // out (Auth::Identified), since those are who they are for.
+            'xrpc' => [
+                'get_codes' => null,     // 'com.example.invite.getCodes'
+                'redeem' => null,        // 'com.example.invite.redeemCode'
+                'get_access' => null,    // 'com.example.invite.getAccess'
+            ],
         ],
     ],
 
