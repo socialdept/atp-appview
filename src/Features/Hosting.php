@@ -23,6 +23,7 @@ use SocialDept\AtpAppview\Hosting\Console\ServeCommand;
 use SocialDept\AtpAppview\Hosting\Console\StopCommand;
 use SocialDept\AtpAppview\Hosting\Console\SyncCommand;
 use SocialDept\AtpAppview\Hosting\Enums\SignUpMode;
+use SocialDept\AtpAppview\Hosting\Events\AccountDeactivated;
 use SocialDept\AtpAppview\Hosting\Exceptions\HostException;
 use SocialDept\AtpAppview\Hosting\Firehose\Cursor;
 use SocialDept\AtpAppview\Hosting\HostManager;
@@ -36,6 +37,7 @@ use SocialDept\AtpAppview\Hosting\Proxy\Hooks;
 use SocialDept\AtpAppview\Hosting\Proxy\Hooks\PrefillSignupInvite;
 use SocialDept\AtpAppview\Hosting\Proxy\ProxyController;
 use SocialDept\AtpAppview\Hosting\Support\DisposableEmailDomains;
+use SocialDept\AtpAppview\Invites\Invites as InvitesService;
 
 /**
  * Hosting the app's own users' accounts on a PDS it runs: Bluesky's
@@ -52,9 +54,13 @@ use SocialDept\AtpAppview\Hosting\Support\DisposableEmailDomains;
  */
 class Hosting implements Feature
 {
+    /**
+     * Its sign-up codes are the invites feature's codes, so one code works
+     * for a sign-up on the PDS and a sign-in with any account.
+     */
     public function requires(): array
     {
-        return [];
+        return [Invites::class];
     }
 
     public function register(AppView $appview): void
@@ -86,6 +92,13 @@ class Hosting implements Feature
                     $schedule->command('appview:host:email-domains-update')->{$frequency}()->withoutOverlapping()->onOneServer();
                 }
             });
+
+        // A deleted account stays in the invite tree, and its open codes are disabled.
+        $appview->listen(AccountDeactivated::class, function (AccountDeactivated $event) {
+            if ($event->status === 'deleted') {
+                app(InvitesService::class)->disableHeldBy($event->did);
+            }
+        });
 
         self::bind(app());
         self::listenForRules($appview);

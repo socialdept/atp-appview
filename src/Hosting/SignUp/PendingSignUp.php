@@ -8,6 +8,8 @@ use SocialDept\AtpAppview\Hosting\Contracts\HostDriver;
 use SocialDept\AtpAppview\Hosting\Enums\SignUpMode;
 use SocialDept\AtpAppview\Hosting\Exceptions\SignUpRefused;
 use SocialDept\AtpAppview\Hosting\Models\Invite;
+use SocialDept\AtpAppview\Invites\Invites as InviteCodes;
+use SocialDept\AtpAppview\Invites\Models\Invite as InviteCode;
 
 /**
  * One sign-up, sent to the PDS's sign-up page. What it needs depends on the sign-up mode:
@@ -126,17 +128,8 @@ class PendingSignUp
 
     private function issue(): Invite
     {
-        $invite = new Invite([
-            'code' => $this->driver->issueInvite(),
-            'expires_at' => now()->addMinutes($this->minutes),
-        ]);
+        $code = app(InviteCodes::class)->issue(expiresIn: $this->minutes, source: InviteCode::SIGNUP, user: $this->user);
 
-        if ($this->user) {
-            $invite->user()->associate($this->user);
-        }
-
-        $invite->save();
-
-        return $invite;
+        return Invite::query()->findOrFail($code->id);
     }
 }

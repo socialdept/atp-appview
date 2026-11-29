@@ -7,6 +7,7 @@ use SocialDept\AtpAppview\Hosting\Contracts\HostDriver;
 use SocialDept\AtpAppview\Hosting\Enums\SignUpMode;
 use SocialDept\AtpAppview\Hosting\Exceptions\SignUpRefused;
 use SocialDept\AtpAppview\Hosting\Models\Invite;
+use SocialDept\AtpAppview\Invites\Invites as InviteCodes;
 
 /**
  * Invites issued ahead of time, for invite-only sign-ups: by an admin, a support
@@ -30,22 +31,9 @@ class Invites
             throw SignUpRefused::noInvites($this->mode);
         }
 
-        $invite = new Invite([
-            'code' => $this->driver->issueInvite(),
-            'expires_at' => now()->addMinutes(max(1, $expiresIn ?? $this->defaultMinutes)),
-        ]);
+        $code = app(InviteCodes::class)->issue(by: $by, expiresIn: max(1, $expiresIn ?? $this->defaultMinutes), user: $for);
 
-        if ($by) {
-            $invite->invitedBy()->associate($by);
-        }
-
-        if ($for) {
-            $invite->user()->associate($for);
-        }
-
-        $invite->save();
-
-        return $invite;
+        return Invite::query()->findOrFail($code->id);
     }
 
     /**
@@ -55,7 +43,7 @@ class Invites
     {
         $invite = Invite::query()->where('code', trim($code))->first() ?? throw SignUpRefused::unknownCode();
 
-        if ($invite->isClaimed()) {
+        if ($invite->isUsedUp()) {
             throw SignUpRefused::usedCode();
         }
 

@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use SocialDept\AtpAppview\Facades\Host;
 use SocialDept\AtpAppview\Features\Hosting;
 use SocialDept\AtpAppview\Features\Invites as InvitesFeature;
 use SocialDept\AtpAppview\Hosting\Models\HostedAccount;
@@ -18,6 +19,9 @@ use SocialDept\AtpAppview\Invites\Events\AccessRevoked;
 use SocialDept\AtpAppview\Invites\Events\AccountWaitlisted;
 use SocialDept\AtpAppview\Invites\Events\InviteIssued;
 use SocialDept\AtpAppview\Invites\Events\InviteRedeemed;
+use SocialDept\AtpAppview\Invites\Events\InvitesAllowed;
+use SocialDept\AtpAppview\Invites\Events\InvitesDenied;
+use SocialDept\AtpAppview\Invites\Events\InvitesGiven;
 use SocialDept\AtpAppview\Invites\Exceptions\InviteRefused;
 use SocialDept\AtpAppview\Invites\Models\Access;
 use SocialDept\AtpAppview\Invites\Models\Invite;
@@ -47,19 +51,29 @@ class Invites
      * Makes a code. Without `owner`, it is the app's own. `for` keeps it to
      * one account, and `expiresIn` is in minutes.
      */
-    public function issue(?Model $by = null, int $uses = 1, ?int $expiresIn = null, ?string $for = null, ?string $owner = null, string $source = Invite::ISSUED): Invite
+    public function issue(?Model $by = null, int $uses = 1, ?int $expiresIn = null, ?string $for = null, ?string $owner = null, string $source = Invite::ISSUED, ?Model $user = null): Invite
     {
+        $uses = max(1, $uses);
+        // With the hosting feature on, the PDS makes the code, so it works
+        // for a sign-up there too. The row stays the only authority on it.
+        $onPds = Hosting::on();
+
         $invite = new Invite([
-            'code' => $this->newCode(),
+            'code' => $onPds ? Host::driver()->issueInvite($uses, $owner) : $this->newCode(),
             'source' => $source,
             'owner_did' => $owner,
             'for_did' => $for,
-            'max_uses' => max(1, $uses),
+            'max_uses' => $uses,
             'expires_at' => $expiresIn === null ? null : CarbonImmutable::now()->addMinutes(max(1, $expiresIn)),
+            'on_pds' => $onPds,
         ]);
 
         if ($by !== null) {
             $invite->issuedBy()->associate($by);
+        }
+
+        if ($user !== null) {
+            $invite->user()->associate($user);
         }
 
         $invite->save();
@@ -87,6 +101,14 @@ class Invites
             throw InviteRefused::revoked();
         }
 
+        // A code from an account that has since been deleted: its codes are
+        // disabled now, outside the transaction below, so the refusal does not undo it.
+        $held = Invite::query()->where('code', trim($code))->first();
+
+        if ($held !== null && $this->deletedOwner($held)) {
+            throw InviteRefused::disabled();
+        }
+
         [$invite, $access] = DB::connection((new Invite())->getConnectionName())->transaction(function () use ($code, $did, $handle, $path) {
             $invite = Invite::query()->where('code', trim($code))->lockForUpdate()->first() ?? throw InviteRefused::unknown();
 
@@ -104,10 +126,143 @@ class Invites
             return [$invite, $this->grant($did, Access::VIA_INVITE, $handle, $invite->id)];
         });
 
+        // Its last use spent at sign-in: the PDS copy goes, so the code
+        // cannot also make an account there.
+        if ($invite->on_pds && $invite->isUsedUp()) {
+            $this->disableOnPds([$invite->code]);
+        }
+
         Event::dispatch(new InviteRedeemed($invite, $did));
         Event::dispatch(new AccessGranted($access));
 
         return $access;
+    }
+
+    /**
+     * Records a use the hosting PDS has already accepted at sign-up, and lets
+     * the new account in. The PDS checked and spent its own copy.
+     */
+    public function recordSignUp(Invite $invite, string $did): Access
+    {
+        $access = DB::connection($invite->getConnectionName())->transaction(function () use ($invite, $did) {
+            if (! InviteUse::query()->where('invite_id', $invite->id)->where('did', $did)->exists()) {
+                Invite::query()->whereKey($invite->id)->increment('uses');
+                InviteUse::query()->create(['invite_id' => $invite->id, 'did' => $did, 'path' => InviteUse::SIGN_UP, 'used_at' => CarbonImmutable::now()]);
+            }
+
+            return $this->grant($did, Access::VIA_INVITE, null, $invite->id);
+        });
+
+        Event::dispatch(new InviteRedeemed($invite->fresh() ?? $invite, $did));
+        Event::dispatch(new AccessGranted($access));
+
+        return $access;
+    }
+
+    /**
+     * Gives an account codes to pass on.
+     *
+     * @return Collection<int, Invite>
+     */
+    public function give(string $did, int $count = 1, int $uses = 1, ?Model $by = null, ?int $expiresIn = null): Collection
+    {
+        $invites = collect(range(1, max(1, $count)))
+            ->map(fn () => $this->issue(by: $by, uses: $uses, expiresIn: $expiresIn, owner: $did, source: Invite::GIFT));
+
+        Event::dispatch(new InvitesGiven($did, $invites));
+
+        return $invites;
+    }
+
+    /**
+     * The codes an account holds and can still pass on. The codes it has
+     * earned since the last read are made first.
+     *
+     * @return Collection<int, Invite>
+     */
+    public function of(string $did): Collection
+    {
+        $this->earn($did);
+
+        return Invite::query()->where('owner_did', $did)->open()->oldest('id')->get();
+    }
+
+    /**
+     * Makes the codes an account has earned so far: one per `earn_every`
+     * since it was let in (or since `earn_since`), with at most `max_open`
+     * open earned codes at once. Nothing for an account that may not invite.
+     *
+     * @return int How many were made
+     */
+    public function earn(string $did): int
+    {
+        $every = $this->earnEvery();
+        $access = $every === null ? null : $this->accessFor($did);
+
+        if ($every === null || $access === null || ! $access->isAdmitted() || ! $access->invites_allowed || $access->admitted_at === null) {
+            return 0;
+        }
+
+        $since = config('atp-appview.invites.earn_since');
+        $from = $since ? CarbonImmutable::parse($since)->max($access->admitted_at) : CarbonImmutable::parse($access->admitted_at);
+        $due = (int) floor(max(0, CarbonImmutable::now()->getTimestamp() - $from->getTimestamp()) / $every);
+
+        $earned = Invite::query()->where('owner_did', $did)->where('source', Invite::EARNED);
+        $made = (clone $earned)->count();
+        $open = (clone $earned)->open()->count();
+        $toMake = min($due - $made, max(0, (int) config('atp-appview.invites.max_open', 5) - $open));
+
+        for ($i = 0; $i < $toMake; $i++) {
+            $this->issue(owner: $did, source: Invite::EARNED);
+        }
+
+        return max(0, $toMake);
+    }
+
+    /**
+     * Lets an account earn and pass on codes again.
+     */
+    public function allow(string $did): Access
+    {
+        $access = Access::query()->firstOrNew(['did' => $did], ['state' => Access::WAITING]);
+        $access->forceFill(['invites_allowed' => true])->save();
+        Event::dispatch(new InvitesAllowed($access));
+
+        return $access;
+    }
+
+    /**
+     * Stops an account earning codes, and disables the ones it holds, here
+     * and on the hosting PDS.
+     */
+    public function deny(string $did): Access
+    {
+        $access = Access::query()->firstOrNew(['did' => $did], ['state' => Access::WAITING]);
+        $access->forceFill(['invites_allowed' => false])->save();
+        $this->disableHeldBy($did);
+        Event::dispatch(new InvitesDenied($access));
+
+        return $access;
+    }
+
+    /**
+     * Disables every open code an account holds, as when it is deleted. It
+     * stays in the tree, with the accounts it brought in.
+     *
+     * @return int How many were disabled
+     */
+    public function disableHeldBy(string $did): int
+    {
+        $held = Invite::query()->where('owner_did', $did)->open()->get(['id', 'code', 'on_pds']);
+
+        if ($held->isEmpty()) {
+            return 0;
+        }
+
+        Invite::query()->whereKey($held->modelKeys())->update(['disabled_at' => CarbonImmutable::now()]);
+        $this->disableOnPds($held->where('on_pds', true)->pluck('code')->all());
+
+        return $held->count();
     }
 
     /**
@@ -234,6 +389,73 @@ class Invites
     public function access(string $did): ?Access
     {
         return Access::query()->find($did);
+    }
+
+    /**
+     * The account's access row. One the app lets in without a row yet, as
+     * every account is with the gate off, gets one now, so its earning
+     * counts from here.
+     */
+    private function accessFor(string $did): ?Access
+    {
+        $access = Access::query()->find($did);
+
+        if ($access !== null || ! $this->admits($did)) {
+            return $access ?? Access::query()->find($did);
+        }
+
+        return $this->grant($did, Access::VIA_EXISTING);
+    }
+
+    private function earnEvery(): ?int
+    {
+        $every = config('atp-appview.invites.earn_every');
+
+        if (! is_string($every) || trim($every) === '') {
+            return null;
+        }
+
+        $seconds = CarbonImmutable::now()->add($every)->getTimestamp() - CarbonImmutable::now()->getTimestamp();
+
+        return $seconds > 0 ? $seconds : null;
+    }
+
+    /**
+     * Whether the code's holder is an account the index has seen deleted.
+     */
+    private function deletedOwner(Invite $invite): bool
+    {
+        if ($invite->owner_did === null) {
+            return false;
+        }
+
+        try {
+            $deleted = \SocialDept\AtpAppview\Models\Identity::query()->whereKey($invite->owner_did)->where('status', 'deleted')->exists();
+        } catch (Throwable) {
+            return false;
+        }
+
+        if ($deleted) {
+            $this->disableHeldBy($invite->owner_did);
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * @param  list<string>  $codes
+     */
+    private function disableOnPds(array $codes): void
+    {
+        if ($codes === [] || ! Hosting::on()) {
+            return;
+        }
+
+        try {
+            Host::driver()->disableInvites(array_values($codes));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function revoked(string $did): bool
