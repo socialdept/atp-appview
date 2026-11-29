@@ -1,7 +1,5 @@
 # Features
 
-Part of the [atp-appview docs](../introduction.md#documentation). Turning parts of the package on and off, scheduling, and writing a feature of your own.
-
 Beyond the core (ingest, the index, XRPC, auth, views and profiles), an AppView turns on features, listed the way Laravel Fortify lists its own:
 
 ```php
@@ -18,13 +16,23 @@ use SocialDept\AtpAppview\Features;
 
 A helper's options go over that feature's config section, so `Features::notifications(['latest' => 5])` is the same as setting `latest` in `config/atp-appview/notifications.php`. `Features::enabled(Features::graph())` says whether one is on.
 
-Feeds are a fourth, `Features::feeds()`, off unless listed. See [Feeds](../serving/feeds.md). Search is a fifth, `Features::search()`, off unless listed. See [Search](../serving/search.md). Standing is a sixth, `Features::standing()`, off unless listed. See [Standing](../trust/standing.md). Realtime is a seventh, `Features::realtime()`, off unless listed. See [Realtime](../social/realtime.md). Spaces is an eighth, `Features::spaces()`, off unless listed. See [Spaces](../spaces.md). Claims is a ninth, `Features::claims()`, off unless listed. See [Claims](../trust/claims.md).
+The other features are off unless listed:
+
+| Feature | Helper | Docs |
+|---|---|---|
+| Feeds | `Features::feeds()` | [Feeds](../serving/feeds.md) |
+| Search | `Features::search()` | [Search](../serving/search.md) |
+| Standing | `Features::standing()` | [Standing](../trust/standing.md) |
+| Realtime | `Features::realtime()` | [Realtime](../social/realtime.md) |
+| Spaces | `Features::spaces()` | [Spaces](../spaces.md) |
+| Claims | `Features::claims()` | [Claims](../trust/claims.md) |
+| Hosting | `Features::hosting()` | [Hosting](../hosting/README.md) |
 
 All three ship enabled, and leaving one out turns it off: its tables are not created, its routes, commands and XRPC methods are not registered, and nothing is kept for it as records are indexed. Left out, the graph answers as though nobody follows, blocks or mutes anyone. Left out, moderation applies no labels or label preferences and nobody counts as banned or under review, and the `Moderation` and `Labels` view parts are neutral. The notifications, notification preferences, mutes, label policy, label preference and account action APIs refuse when their feature is off, naming the feature to add.
 
 ## Scheduling
 
-Features never schedule work on their own. To run what the enabled features recommend, opt in with one line, or schedule their commands yourself:
+Features add nothing to the schedule unless the app opts in. To run what the enabled features recommend, opt in with one line, or schedule their commands yourself:
 
 ```php
 // routes/console.php

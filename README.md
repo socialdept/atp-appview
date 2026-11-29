@@ -65,6 +65,14 @@ Beyond the core, turn on what your app needs, from feeds and search to moderatio
 ],
 ```
 
+Or host your users' own accounts on a PDS the app runs, where each sign-up needs an invite from the app:
+
+```php
+use SocialDept\AtpAppview\Facades\Host;
+
+return Host::signUp()->for($user)->redirect();
+```
+
 It builds on [atp-client](https://github.com/socialdept/atp-client) for OAuth, service auth and forwarding, and on [atp-schema](https://github.com/socialdept/atp-schema) for lexicons.
 
 ## Documentation
