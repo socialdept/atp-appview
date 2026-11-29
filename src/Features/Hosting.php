@@ -31,6 +31,7 @@ use SocialDept\AtpAppview\Hosting\Local\DockerRunner;
 use SocialDept\AtpAppview\Hosting\Local\PdsEnvironment;
 use SocialDept\AtpAppview\Hosting\Local\Secrets;
 use SocialDept\AtpAppview\Hosting\Moderation\Rule;
+use SocialDept\AtpAppview\Hosting\Pds\HostedPdsDriver;
 use SocialDept\AtpAppview\Hosting\Proxy\Hooks;
 use SocialDept\AtpAppview\Hosting\Proxy\Hooks\PrefillSignupInvite;
 use SocialDept\AtpAppview\Hosting\Proxy\ProxyController;
@@ -43,7 +44,9 @@ use SocialDept\AtpAppview\Hosting\Support\DisposableEmailDomains;
  * changes on the PDS, labels from followed labelers, and logged moderation
  * of accounts, records and blobs. Adds the atp_host_* tables, the
  * appview:host:* commands, the proxy routes the web server sends hooked
- * methods to, and the PDS to atp-appview.auth.frontend.password_hosts.
+ * methods to, and the PDS to atp-appview.auth.frontend.password_hosts and
+ * atp-appview.pds.hosts, so the rest of the package treats its accounts as
+ * hosted here.
  *
  * Off, no PDS is run or proxied, and the Host facade has nothing to drive.
  */
@@ -87,6 +90,7 @@ class Hosting implements Feature
         self::bind(app());
         self::listenForRules($appview);
         self::allowPasswordSignIn();
+        self::listAsHost();
     }
 
     /**
@@ -201,6 +205,32 @@ class Hosting implements Feature
 
         $key = 'atp-appview.auth.frontend.password_hosts';
         config()->set($key, array_values(array_unique([...(array) config($key, []), 'https://'.$hostname])));
+    }
+
+    /**
+     * Lists the PDS in atp-appview.pds.hosts with the hosted driver, so its
+     * accounts count as hosted here everywhere the package asks. A host the
+     * app lists for the same URL is kept as it is.
+     */
+    private static function listAsHost(): void
+    {
+        $hostname = (string) config('atp-appview.hosting.hostname');
+
+        if ($hostname === '') {
+            return;
+        }
+
+        $url = 'https://'.$hostname;
+        $hosts = array_values((array) config('atp-appview.pds.hosts', []));
+
+        foreach ($hosts as $host) {
+            if (is_array($host) && strtolower(rtrim((string) ($host['url'] ?? ''), '/')) === strtolower($url)) {
+                return;
+            }
+        }
+
+        config()->set('atp-appview.pds.drivers.hosted', HostedPdsDriver::class);
+        config()->set('atp-appview.pds.hosts', [...$hosts, ['driver' => 'hosted', 'url' => $url]]);
     }
 
     public static function on(): bool
