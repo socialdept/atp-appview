@@ -3,7 +3,7 @@ import { deleteKeyPair, getDpopKeyHandle } from './dpop-keys';
 import type { DPoPKeyHandle } from './dpop-keys';
 import { AssertionRefusedError, clientAssertion } from './http';
 import { storageName } from './config';
-import { vouchFor } from './server-session';
+import { InviteRequiredError, vouchFor } from './server-session';
 
 /**
  * Frontend-mode sessions: the tokens live in the browser, per DID.
@@ -533,10 +533,27 @@ async function assertionFor(
  */
 export async function startServerSession(
     did: string,
-    options: { reuse?: boolean } = {},
+    options: { reuse?: boolean; invite?: string } = {},
+): Promise<void> {
+    try {
+        await startServerSessionOnce(did, options);
+    } catch (error) {
+        // Behind the invite gate: let the caller retry with a code.
+        if (error instanceof InviteRequiredError) {
+            error.redeem = (code: string) =>
+                startServerSession(did, { invite: code });
+        }
+
+        throw error;
+    }
+}
+
+async function startServerSessionOnce(
+    did: string,
+    options: { reuse?: boolean; invite?: string },
 ): Promise<void> {
     await withLock(STARTED_LOCK(), async () => {
-        if (options.reuse && startedRecently(did)) {
+        if (options.reuse && !options.invite && startedRecently(did)) {
             return;
         }
 
@@ -550,10 +567,15 @@ export async function startServerSession(
             throw new SessionExpiredError(did, 'key-missing');
         }
 
-        await vouchFor(
-            { did, pds: session.pds, accessToken: session.tokens.accessToken },
-            key,
-        );
+        const vouching = {
+            did,
+            pds: session.pds,
+            accessToken: session.tokens.accessToken,
+        };
+
+        await (options.invite
+            ? vouchFor(vouching, key, { invite: options.invite })
+            : vouchFor(vouching, key));
 
         localStorage.setItem(
             STARTED_KEY(),

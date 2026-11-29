@@ -24,6 +24,8 @@ export {
 } from './password';
 export type { PasswordAccount, PasswordSignInFailure } from './password';
 
+export { InviteRefusedError, InviteRequiredError } from './server-session';
+
 export {
     account,
     activeDid,

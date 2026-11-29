@@ -8,6 +8,7 @@ import {
     storeKeyPair,
 } from './dpop-keys';
 import { appFetch, clientAssertion, errorMessage } from './http';
+import { InviteRequiredError } from './server-session';
 import { saveSession, startServerSession } from './session';
 import type { AtpSession } from './session';
 
@@ -415,6 +416,8 @@ export async function handleCallback(): Promise<{
             });
         }
 
-        throw new Error(message);
+        // Behind the invite gate, the page needs the error itself, to ask for
+        // a code and redeem() it.
+        throw e instanceof InviteRequiredError ? e : new Error(message);
     }
 }

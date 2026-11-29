@@ -8,6 +8,7 @@ use SocialDept\AtpAppview\Features\Claims;
 use SocialDept\AtpAppview\Features\Feeds;
 use SocialDept\AtpAppview\Features\Graph;
 use SocialDept\AtpAppview\Features\Hosting;
+use SocialDept\AtpAppview\Features\Invites;
 use SocialDept\AtpAppview\Features\Moderation;
 use SocialDept\AtpAppview\Features\Notifications;
 use SocialDept\AtpAppview\Features\Realtime;
@@ -138,6 +139,17 @@ class Features
     public static function hosting(array $options = []): string
     {
         return static::feature(Hosting::class, $options);
+    }
+
+    /**
+     * An invite gate for every Atmosphere account: codes, access and a
+     * waitlist.
+     *
+     * @param  array<string, mixed>  $options  Over atp-appview.invites
+     */
+    public static function invites(array $options = []): string
+    {
+        return static::feature(Invites::class, $options);
     }
 
     /**

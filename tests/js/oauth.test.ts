@@ -38,9 +38,20 @@ vi.mock('../../resources/js/http', async () => {
     };
 });
 
-vi.mock('../../resources/js/server-session', () => ({
-    vouchFor: (...args: unknown[]) => vouch(...args),
-}));
+vi.mock('../../resources/js/server-session', () => {
+    class InviteRequiredError extends Error {
+        redeem = async (_code: string) => {};
+
+        constructor(readonly did: string, message = 'An invite is needed to sign in here.') {
+            super(message);
+        }
+    }
+
+    return {
+        InviteRequiredError,
+        vouchFor: (...args: unknown[]) => vouch(...args),
+    };
+});
 
 const { configureAtproto } = await import('../../resources/js/config');
 const { handleCallback, signIn } = await import('../../resources/js/oauth');
@@ -141,6 +152,17 @@ describe('handleCallback', () => {
         expect(keys.has(ALICE)).toBe(true);
         expect(keys.has('oauth_state:state-1')).toBe(false);
         expect(vouch).toHaveBeenCalledOnce();
+    });
+
+    it('hands back the invite gate error itself, so the page can redeem a code', async () => {
+        const { InviteRequiredError } = await import('../../resources/js/server-session');
+        appResponses.set('/oauth/flow', json(flow()));
+        vouch.mockRejectedValueOnce(new InviteRequiredError(ALICE));
+
+        const error = await handleCallback().catch((e) => e);
+
+        expect(error).toBeInstanceOf(InviteRequiredError);
+        expect(typeof error.redeem).toBe('function');
     });
 
     it('refuses a sign-in back into a known account that lands on another one', async () => {

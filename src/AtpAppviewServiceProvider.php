@@ -259,6 +259,7 @@ class AtpAppviewServiceProvider extends ServiceProvider
         $this->registerGuard();
 
         $this->app->make(Router::class)->aliasMiddleware('atp.viewer', ResolveViewer::class);
+        $this->app->make(Router::class)->aliasMiddleware('atp.admitted', \SocialDept\AtpAppview\Http\Middleware\EnsureAdmitted::class);
 
         if (! $this->app->routesAreCached()) {
             $this->app->make(XrpcRoutes::class)->register();
