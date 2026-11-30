@@ -114,7 +114,7 @@ await reconcile(page.props.auth.user);
 The browser session is the source of truth. The server session can be rebuilt from it at any time, so the server never logs anyone out when tokens die.
 
 - **Refresh** runs under a per-account Web Lock and re-reads storage inside it. Refresh tokens are single use, so another tab may have refreshed first.
-- **Only a dead grant ends a session**: `invalid_grant`, `invalid_client`, `unauthorized_client`, a missing key, or a token the PDS rejects twice. Network failures, server errors and unknown answers leave it alone.
+- **Only a dead grant ends a session**: `invalid_grant`, `invalid_client`, `unauthorized_client`, a missing key, or a token the PDS rejects twice. Network failures, server errors and unknown answers leave it alone, and so does a wrong or expired emailed code, which the PDS refuses with the same error names as a rejected token.
 - **A dead session keeps its account** without tokens, so its handle is at hand to sign back in, and every change is announced to the other tabs.
 - **A server session that ended** is rebuilt from the browser's while its access token still works. Otherwise the page offers to reconnect.
 - **Starting a server session** runs under a Web Lock shared by every tab. Signing in always starts one. A rebuild, which every open tab runs when the browser session changes, uses a start made in the last 15 seconds for the same account instead of making its own, since the tabs share the cookie and two starts at once race for it. Signing out drops that start. On the server, a start for the account the cookie is already signed in as keeps the session and its ID, so a second start never ends the session other requests are still carrying.
