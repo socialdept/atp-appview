@@ -100,7 +100,7 @@ await reconcile(page.props.auth.user);
 | Call | What it does |
 |---|---|
 | `signIn({ provider } \| { handle } \| { did }, returnTo?)` | Leave for the authorization server |
-| `signInPopup(did)` | Sign a known account back in through a popup, leaving the page as it is. Call it straight from a click |
+| `signInPopup(did, { signal }?)` | Sign a known account back in through a popup, leaving the page as it is. Call it straight from a click. See [Signing back in through a popup](#signing-back-in-through-a-popup) |
 | `handleCallback()` | On the complete page: exchange the code, check the account, store the session, start a server session |
 | `pdsFetch(did, path, init)` | A request to the account's own PDS with DPoP, or the bearer token of a legacy session, retried once after a rejected token |
 | `passwordAccount(identifier)`, `signInWithPassword(options)` | Password sign-in for accounts on a PDS the app allows, see [Password sign-in](#password-sign-in) |
@@ -120,6 +120,30 @@ The browser session is the source of truth. The server session can be rebuilt fr
 - **Starting a server session** runs under a Web Lock shared by every tab. Signing in always starts one. A rebuild, which every open tab runs when the browser session changes, uses a start made in the last 15 seconds for the same account instead of making its own, since the tabs share the cookie and two starts at once race for it. Signing out drops that start. On the server, a start for the account the cookie is already signed in as keeps the session and its ID, so a second start never ends the session other requests are still carrying.
 - **An action that hits a dead session** is not lost. `withSession()` raises a dialog, the user signs back in through a popup, and the action runs again. It only retries a request that never took effect.
 - **Signing back in** prepares with the account's DID, and the browser refuses a sign-in that lands on another account.
+
+## Signing back in through a popup
+
+`signInPopup()` resolves when the popup reports a finished sign-in, and rejects with the reason when it reports a failed one. The popup reports on the callback page, closes itself, and the page carries on as it was.
+
+The page cannot tell whether the popup is still open once it reaches the authorization server. A server that sends `Cross-Origin-Opener-Policy`, as the reference PDS does, cuts the popup off from the page, and it reads as closed while the person is still signing in. So `signInPopup()` waits for the popup's own answer, for up to five minutes, then rejects with `SignInCanceledError`.
+
+Give the person a way to stop waiting, such as a Cancel button, with an `AbortSignal`. Aborting rejects with `SignInCanceledError` and closes the popup when the browser still allows it.
+
+```js
+const waiting = new AbortController();
+
+cancelButton.onclick = () => waiting.abort();
+
+try {
+    await signInPopup(did, { signal: waiting.signal });
+} catch (e) {
+    if (!(e instanceof SignInCanceledError)) {
+        throw e;
+    }
+}
+```
+
+When the page that opened it is gone, the popup finishes the sign-in itself and goes where a redirect sign-in would.
 
 ## Password sign-in
 
