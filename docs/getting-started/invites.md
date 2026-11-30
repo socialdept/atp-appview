@@ -49,7 +49,11 @@ $invite = Invites::issue(for: 'did:plc:alice');                             // o
 
 $invite->code;          // example-a1b2c-d3e4f
 $invite->usesLeft();
+
+Invites::disable($invite);                  // or by its code
 ```
+
+Disabling a code stops it being used to sign in, and, with the hosting feature, disables its copy on the PDS so it cannot make an account there either. Accounts it already let in keep their access.
 
 From the command line:
 
@@ -197,6 +201,7 @@ Three methods let a client read and redeem codes for its account, through the ac
 | Event | When | Carries |
 |---|---|---|
 | `InviteIssued` | a code is made | `invite` |
+| `InviteDisabled` | a code is disabled | `invite` |
 | `InviteRedeemed` | a code lets an account in | `invite`, `did` |
 | `AccessGranted` | an account is let in, however | `access` |
 | `AccessRevoked` | an account is turned away again | `access` |
