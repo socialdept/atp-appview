@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static int earn(string $did)
  * @method static \SocialDept\AtpAppview\Invites\Models\Access allow(string $did)
  * @method static \SocialDept\AtpAppview\Invites\Models\Access deny(string $did)
+ * @method static \SocialDept\AtpAppview\Invites\Models\Invite disable(\SocialDept\AtpAppview\Invites\Models\Invite|string $code)
  * @method static int disableHeldBy(string $did)
  * @method static bool ingestsAdmittedOnly()
  * @method static list<string> admittedAmong(array $dids)

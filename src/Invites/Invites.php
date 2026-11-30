@@ -16,6 +16,7 @@ use SocialDept\AtpAppview\Hosting\Models\HostedAccount;
 use SocialDept\AtpAppview\Invites\Events\AccessGranted;
 use SocialDept\AtpAppview\Invites\Events\AccessRevoked;
 use SocialDept\AtpAppview\Invites\Events\AccountWaitlisted;
+use SocialDept\AtpAppview\Invites\Events\InviteDisabled;
 use SocialDept\AtpAppview\Invites\Events\InviteIssued;
 use SocialDept\AtpAppview\Invites\Events\InviteRedeemed;
 use SocialDept\AtpAppview\Invites\Events\InvitesAllowed;
@@ -250,6 +251,32 @@ class Invites
      *
      * @return int How many were disabled
      */
+    /**
+     * Disables one code, here and its copy on the hosting feature's PDS, so
+     * it can be used neither to sign in nor to sign up. Accounts it already
+     * let in keep their access. A code already disabled is left as it was.
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException when there is no such code
+     */
+    public function disable(Invite|string $code): Invite
+    {
+        $invite = $code instanceof Invite ? $code : Invite::query()->where('code', trim($code))->firstOrFail();
+
+        if ($invite->disabled_at !== null) {
+            return $invite;
+        }
+
+        $invite->forceFill(['disabled_at' => CarbonImmutable::now()])->save();
+
+        if ($invite->on_pds) {
+            $this->disableOnPds([$invite->code]);
+        }
+
+        Event::dispatch(new InviteDisabled($invite));
+
+        return $invite;
+    }
+
     public function disableHeldBy(string $did): int
     {
         $held = Invite::query()->where('owner_did', $did)->available()->get(['id', 'code', 'on_pds']);

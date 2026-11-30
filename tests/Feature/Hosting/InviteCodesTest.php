@@ -81,6 +81,28 @@ class InviteCodesTest extends HostingTestCase
         $this->assertSame([$invite->code], $this->pds->disabled);
     }
 
+    public function test_one_code_is_disabled_here_and_on_the_pds(): void
+    {
+        Event::fake([\SocialDept\AtpAppview\Invites\Events\InviteDisabled::class]);
+        $invite = Invites::issue(uses: 2);
+        Invites::redeem($invite->code, 'did:plc:bob');
+
+        $disabled = Invites::disable($invite->code);
+
+        $this->assertNotNull($disabled->disabled_at);
+        $this->assertSame([$invite->code], $this->pds->disabled);
+        $this->assertSame(Access::ADMITTED, Invites::access('did:plc:bob')->state);
+        Event::assertDispatchedTimes(\SocialDept\AtpAppview\Invites\Events\InviteDisabled::class, 1);
+
+        // Disabling it again changes nothing.
+        Invites::disable($disabled);
+        $this->assertSame([$invite->code], $this->pds->disabled);
+        Event::assertDispatchedTimes(\SocialDept\AtpAppview\Invites\Events\InviteDisabled::class, 1);
+
+        $this->expectException(\SocialDept\AtpAppview\Invites\Exceptions\InviteRefused::class);
+        Invites::redeem($invite->code, 'did:plc:carol');
+    }
+
     public function test_codes_given_to_an_account_belong_to_it_on_the_pds(): void
     {
         Invites::give('did:plc:alice', count: 2, uses: 3);
