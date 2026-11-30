@@ -46,7 +46,8 @@ export type PopupResult =
     | { state: string; status: 'failed'; message: string };
 
 /**
- * The user closed the popup, or never finished in it.
+ * The page stopped waiting for the popup, or the popup gave no answer within
+ * five minutes.
  */
 export class SignInCanceledError extends Error {
     constructor() {
@@ -142,8 +143,18 @@ export async function signIn(input: SignIn, returnTo?: string): Promise<void> {
  * Sign an account back in through a popup, leaving this page as it is.
  * Must be called straight from a click: the popup opens before anything is
  * awaited, or the browser blocks it.
+ *
+ * Once the popup is on the authorization server, this page cannot tell
+ * whether it is still open: servers that send Cross-Origin-Opener-Policy,
+ * as the reference PDS does, cut the popup off from its opener, and it
+ * reads as closed. So this waits for the popup's own answer, for up to five
+ * minutes, and the page offers its own way to stop waiting through `signal`,
+ * which rejects with SignInCanceledError.
  */
-export async function signInPopup(did: string): Promise<void> {
+export async function signInPopup(
+    did: string,
+    { signal }: { signal?: AbortSignal } = {},
+): Promise<void> {
     const popup = window.open(
         'about:blank',
         storageName('sign_in'),
@@ -167,22 +178,45 @@ export async function signInPopup(did: string): Promise<void> {
     }
 
     try {
-        await awaitPopup(state, popup);
+        await awaitPopup(state, popup, signal);
     } finally {
         localStorage.removeItem(popupKey(state));
     }
 }
 
-function awaitPopup(state: string, popup: Window): Promise<void> {
+function awaitPopup(
+    state: string,
+    popup: Window,
+    signal?: AbortSignal,
+): Promise<void> {
     return new Promise((resolve, reject) => {
         const channel = new BroadcastChannel(POPUP_CHANNEL());
 
         const done = (settle: () => void) => {
-            clearInterval(closed);
             clearTimeout(timeout);
+            signal?.removeEventListener('abort', cancel);
             channel.close();
             settle();
         };
+
+        // The page stopped waiting: close the popup if it still can.
+        const cancel = () => {
+            try {
+                popup.close();
+            } catch {
+                // Cut off by the server's opener policy.
+            }
+
+            done(() => reject(new SignInCanceledError()));
+        };
+
+        if (signal?.aborted) {
+            cancel();
+
+            return;
+        }
+
+        signal?.addEventListener('abort', cancel);
 
         channel.onmessage = ({ data }: MessageEvent<PopupResult>) => {
             if (data?.state !== state || !('status' in data)) {
@@ -198,11 +232,8 @@ function awaitPopup(state: string, popup: Window): Promise<void> {
             );
         };
 
-        const closed = setInterval(() => {
-            if (popup.closed) {
-                done(() => reject(new SignInCanceledError()));
-            }
-        }, 500);
+        // popup.closed is not checked: once the popup reaches a server with
+        // an opener policy it reads as closed while it is still open.
 
         const timeout = setTimeout(() => {
             popup.close();

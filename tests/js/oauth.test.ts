@@ -54,7 +54,7 @@ vi.mock('../../resources/js/server-session', () => {
 });
 
 const { configureAtproto } = await import('../../resources/js/config');
-const { handleCallback, signIn } = await import('../../resources/js/oauth');
+const { handleCallback, signIn, signInPopup, SignInCanceledError } = await import('../../resources/js/oauth');
 const session = await import('../../resources/js/session');
 
 const route = (path: string) => ({
@@ -236,5 +236,59 @@ describe('signIn', () => {
         );
 
         expect(await handleCallback()).toEqual({ returnTo: null });
+    });
+});
+
+describe('signInPopup', () => {
+    const prepare = (state: string) => {
+        appResponses.set(
+            '/oauth/prepare',
+            json({
+                state,
+                issuer: 'https://auth.example',
+                parEndpoint: 'https://auth.example/par',
+                authorizationEndpoint: 'https://auth.example/authorize',
+                clientId: 'client',
+            }),
+        );
+        tokenResponse.mockReturnValue(
+            new Response(JSON.stringify({ request_uri: 'urn:1' })),
+        );
+    };
+
+    // A popup on a server with Cross-Origin-Opener-Policy reads as closed
+    // to its opener while it is still open.
+    const cutOffPopup = () => {
+        const popup = { closed: true, close: vi.fn(), location: { href: '' } };
+        (window as unknown as { open: unknown }).open = vi.fn(() => popup);
+
+        return popup;
+    };
+
+    it('waits for the popup to answer even when it reads as closed', async () => {
+        prepare('popup-1');
+        cutOffPopup();
+
+        const signedIn = signInPopup(ALICE);
+        await new Promise((r) => setTimeout(r, 700));
+
+        const channel = new BroadcastChannel('atp_oauth_popup');
+        channel.postMessage({ state: 'popup-1', status: 'signed-in', did: ALICE });
+
+        await expect(signedIn).resolves.toBeUndefined();
+        channel.close();
+    });
+
+    it('stops waiting when the page cancels', async () => {
+        prepare('popup-2');
+        const popup = cutOffPopup();
+        const controller = new AbortController();
+
+        const signedIn = signInPopup(ALICE, { signal: controller.signal });
+        await new Promise((r) => setTimeout(r, 50));
+        controller.abort();
+
+        await expect(signedIn).rejects.toBeInstanceOf(SignInCanceledError);
+        expect(popup.close).toHaveBeenCalled();
     });
 });
