@@ -604,6 +604,9 @@ function forgetStart(did: string): void {
     }
 }
 
+// What the reference PDS says when an emailed code is wrong or expired.
+const EMAIL_CODE_MESSAGES = ['Token is invalid', 'Token is expired'];
+
 /**
  * Whether a PDS refused the access token itself, as opposed to the request.
  */
@@ -618,6 +621,13 @@ async function rejectsToken(response: Response): Promise<boolean> {
             .clone()
             .json()
             .catch(() => null);
+
+        // A wrong or expired emailed code (resetPassword, updateEmail,
+        // confirmEmail and the like) uses the same error names. Its message
+        // is the PDS's for an email token, never one for an access token.
+        if (EMAIL_CODE_MESSAGES.includes(body?.message)) {
+            return false;
+        }
 
         return ['ExpiredToken', 'InvalidToken'].includes(body?.error);
     }

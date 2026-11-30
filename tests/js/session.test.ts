@@ -263,6 +263,39 @@ describe('pdsFetch', () => {
         expect(refreshResponses).toHaveLength(0);
     });
 
+    it.each([
+        ['InvalidToken', 'Token is invalid'],
+        ['ExpiredToken', 'Token is expired'],
+    ])(
+        'keeps the session when an emailed code is refused with %s',
+        async (error, message) => {
+            store();
+            pdsResponses.push(() => json(400, { error, message }));
+
+            const response = await session.pdsFetch(DID, '/xrpc/x', {
+                method: 'POST',
+                body: '{}',
+            });
+
+            expect(response.status).toBe(400);
+            expect(refreshResponses).toHaveLength(0);
+            expect(session.account(DID)?.tokens).not.toBeNull();
+        },
+    );
+
+    it('refreshes when a legacy access token has expired', async () => {
+        store();
+        pdsResponses.push(
+            () => json(400, { error: 'ExpiredToken', message: 'Token has expired' }),
+            (token) => json(200, { token }),
+        );
+        refreshResponses.push(refreshed(2));
+
+        const response = await session.pdsFetch(DID, '/xrpc/x');
+
+        expect(await response.json()).toEqual({ token: 'access-2' });
+    });
+
     it('expires the session when the fresh token is rejected too', async () => {
         store();
         pdsResponses.push(invalidToken, invalidToken);
