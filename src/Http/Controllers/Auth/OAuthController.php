@@ -14,6 +14,7 @@ use SocialDept\AtpAppview\Auth\AccountResolver;
 use SocialDept\AtpAppview\Auth\SignOut;
 use SocialDept\AtpClient\Auth\ClientAssertionManager;
 use SocialDept\AtpClient\Auth\OAuthEngine;
+use SocialDept\AtpSupport\Identity;
 use Throwable;
 
 /**
@@ -59,8 +60,17 @@ class OAuthController extends Controller
             'create' => ['nullable', 'boolean'],
         ]);
 
-        $handle = isset($validated['handle']) ? strtolower(ltrim(trim($validated['handle']), '@')) : null;
+        $handle = isset($validated['handle']) ? ltrim(trim($validated['handle']), '@') : null;
         $did = $validated['did'] ?? null;
+
+        // A DID typed where a handle goes signs that account in by its DID,
+        // so the callback checks the DID instead of a handle it cannot match.
+        if (Identity::isDid($handle)) {
+            $did ??= $handle;
+            $handle = null;
+        }
+
+        $handle = $handle !== null ? strtolower($handle) : null;
         $identifier = $did ?? $handle;
 
         try {
