@@ -155,6 +155,16 @@ class FrontendSignInTest extends TestCase
         $this->postJson(route('atp.oauth.prepare'), ['provider' => 'unknown'])->assertStatus(422);
     }
 
+    public function test_a_did_typed_as_a_handle_signs_in_by_its_did(): void
+    {
+        $this->mock(OAuthEngine::class)->shouldReceive('prepareAuthorization')->once()->with(self::ALICE)->andReturn($this->prepared('https://auth.example'));
+
+        $this->postJson(route('atp.oauth.prepare'), ['handle' => ' '.self::ALICE.' '])
+            ->assertOk()
+            ->assertJson(['loginHint' => self::ALICE])
+            ->assertSessionHas(OAuthController::FLOW_KEY, fn (array $flow) => $flow['did'] === self::ALICE && $flow['handle'] === null);
+    }
+
     public function test_an_account_that_cannot_be_found_says_so(): void
     {
         $this->mock(OAuthEngine::class)->shouldReceive('prepareAuthorization')->andThrow(new RuntimeException('nope'));
