@@ -180,12 +180,20 @@ class InvitesTest extends TestCase
             Invites::turnedAway($did);
         }
 
-        $this->artisan('appview:invites:admit', ['--waiting' => 2])->assertSuccessful();
+        $this->artisan('appview:invites:admit', ['--waiting' => 2])
+            ->expectsOutputToContain('Let in 2 accounts.')
+            ->assertSuccessful();
 
         $this->assertTrue(Invites::admits('did:plc:first'));
         $this->assertTrue(Invites::admits('did:plc:second'));
         $this->assertFalse(Invites::admits('did:plc:third'));
         $this->assertSame(Access::VIA_WAITLIST, Invites::access('did:plc:first')->via);
+
+        $this->artisan('appview:invites:admit', ['--waiting' => 1])
+            ->expectsOutputToContain('Let in 1 account.')
+            ->assertSuccessful();
+
+        $this->assertTrue(Invites::admits('did:plc:third'));
     }
 
     public function test_a_revoked_account_is_turned_away_again_and_cannot_redeem(): void

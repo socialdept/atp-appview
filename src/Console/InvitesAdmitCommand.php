@@ -3,6 +3,7 @@
 namespace SocialDept\AtpAppview\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use SocialDept\AtpAppview\Invites\Invites;
 use SocialDept\AtpSupport\Identity;
 
@@ -30,7 +31,9 @@ class InvitesAdmitCommand extends Command
 
         $waiting = $this->option('waiting') === null ? 0 : $invites->admitWaiting((int) $this->option('waiting'))->count();
 
-        $this->components->info(sprintf('Let in %d accounts.', count($dids) + $waiting));
+        $count = count($dids) + $waiting;
+
+        $this->components->info(sprintf('Let in %d %s.', $count, Str::plural('account', $count)));
 
         return self::SUCCESS;
     }
