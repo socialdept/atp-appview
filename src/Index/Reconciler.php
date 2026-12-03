@@ -90,7 +90,7 @@ class Reconciler
 
         // A takedown or suspension may be the relay's, which the PDS cannot
         // see, so only Tap lifts it.
-        if ($identity !== null && ! $identity->active && ! in_array($identity->status, AccountStatus::LIFTED_BY_PDS, true)) {
+        if ($identity !== null && ! $identity->active && ! AccountStatus::liftedByPds($identity->status)) {
             return new ReconcileResult($did, skipped: $identity->status ?? 'inactive');
         }
 

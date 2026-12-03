@@ -173,6 +173,19 @@ class AccountStatusTest extends TestCase
         $this->assertSame(0, Record::count());
     }
 
+    public function test_an_inactive_account_with_no_status_is_shown_again_when_its_pds_serves_it(): void
+    {
+        $this->ingest(new IdentityEvent(0, self::DID, 'alice.test', false, null));
+        $this->assertSame(0, Record::count());
+
+        Resolver::shouldReceive('resolvePds')->andReturn('https://pds.example');
+        $this->atp->stub('com.atproto.sync.getLatestCommit', ['cid' => 'c', 'rev' => self::NOW]);
+
+        $this->assertSame('reactivated', app(Reconciler::class)->reconcile(self::DID)->account);
+        $this->assertSame(2, Record::count());
+        $this->assertTrue($this->identity()->active);
+    }
+
     public function test_a_dry_run_changes_no_account(): void
     {
         Resolver::shouldReceive('resolvePds')->andReturn('https://pds.example');
@@ -244,10 +257,12 @@ class AccountStatusTest extends TestCase
         Identity::query()->insert([
             ['did' => 'did:plc:away', 'handle' => null, 'active' => false, 'status' => 'deactivated', 'updated_at' => now()],
             ['did' => 'did:plc:banned', 'handle' => null, 'active' => false, 'status' => 'takendown', 'updated_at' => now()],
+            ['did' => 'did:plc:unsaid', 'handle' => null, 'active' => false, 'status' => null, 'updated_at' => now()],
         ]);
 
         $this->artisan('appview:reconcile', ['--dry-run' => true])
             ->expectsOutputToContain('did:plc:away')
+            ->expectsOutputToContain('did:plc:unsaid')
             ->doesntExpectOutputToContain('did:plc:banned')
             ->assertSuccessful();
     }

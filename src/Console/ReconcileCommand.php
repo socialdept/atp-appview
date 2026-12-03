@@ -85,7 +85,7 @@ class ReconcileCommand extends Command
         $before = Carbon::now('UTC')->subHours(max(0, (int) config('atp-appview.index.reconcile.every_hours', 24)));
 
         return Identity::query()
-            ->where(fn ($query) => $query->where('active', true)->orWhereIn('status', AccountStatus::LIFTED_BY_PDS))
+            ->where(fn ($query) => $query->where('active', true)->orWhereNull('status')->orWhereIn('status', AccountStatus::LIFTED_BY_PDS))
             ->where(fn ($query) => $query->whereNull('reconciled_at')->orWhere('reconciled_at', '<', $before))
             ->tap(fn ($query) => self::neverCheckedFirst($query))
             ->limit(max(1, $limit))
