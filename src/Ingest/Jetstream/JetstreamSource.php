@@ -219,7 +219,8 @@ class JetstreamSource
             $row = $current->get($event->did);
 
             if ($event->isIdentity()) {
-                $mapped[] = new IdentityEvent((int) $event->seq, $event->did, $event->identity?->handle, (bool) ($row->active ?? true), $row->status ?? null);
+                // An identity event may leave out the handle, which keeps the one held.
+                $mapped[] = new IdentityEvent((int) $event->seq, $event->did, $event->identity?->handle ?? $row->handle ?? null, (bool) ($row->active ?? true), $row->status ?? null);
             } elseif ($event->isAccount() && $event->account !== null) {
                 $mapped[] = new IdentityEvent((int) $event->seq, $event->did, $row->handle ?? null, $event->account->active, $event->account->active ? null : $event->account->status);
             }

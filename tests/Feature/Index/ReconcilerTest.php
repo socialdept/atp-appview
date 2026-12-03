@@ -302,8 +302,8 @@ class ReconcilerTest extends TestCase
     public function test_the_command_works_through_due_repos_and_remembers_the_outcome(): void
     {
         Identity::query()->insert([
-            ['did' => 'did:plc:recent', 'handle' => null, 'active' => true, 'updated_at' => now(), 'reconciled_at' => now()->subHour()],
-            ['did' => 'did:plc:inactive', 'handle' => null, 'active' => false, 'updated_at' => now(), 'reconciled_at' => null],
+            ['did' => 'did:plc:recent', 'handle' => null, 'active' => true, 'status' => null, 'updated_at' => now(), 'reconciled_at' => now()->subHour()],
+            ['did' => 'did:plc:inactive', 'handle' => null, 'active' => false, 'status' => 'takendown', 'updated_at' => now(), 'reconciled_at' => null],
         ]);
         $this->indexed(self::POSTS, 'gone', 'cid-gone', self::BEFORE);
 

@@ -142,6 +142,17 @@ class JetstreamSourceTest extends TestCase
         $this->assertSame(['alice.again', 0, 'takendown'], [$row->handle, (int) $row->active, $row->status], 'A handle change does not bring a taken down account back.');
     }
 
+    public function test_an_identity_event_without_a_handle_keeps_the_one_held(): void
+    {
+        $source = $this->source();
+        $source->handle([$this->commit(40, self::ALICE, self::POST, 'p1')], 40);
+        $source->handle([$this->event(['$type' => 'network.bsky.jetstream.subscribeEvents#identity', 'did' => self::ALICE, 'seq' => 41, 'identity' => ['did' => self::ALICE, 'handle' => 'alice.example', 'seq' => 9]])], 41);
+
+        $source->handle([$this->event(['$type' => 'network.bsky.jetstream.subscribeEvents#identity', 'did' => self::ALICE, 'seq' => 42, 'identity' => ['did' => self::ALICE, 'seq' => 10]])], 42);
+
+        $this->assertSame('alice.example', DB::table('atp_identities')->where('did', self::ALICE)->value('handle'));
+    }
+
     public function test_a_batch_that_keeps_failing_leaves_the_cursor_where_it_was(): void
     {
         $source = $this->source([new FailsOnText('boom')]);

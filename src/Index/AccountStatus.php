@@ -31,6 +31,16 @@ class AccountStatus
      */
     public const LIFTED_BY_PDS = ['deactivated', self::DELETED];
 
+    /**
+     * Whether appview:reconcile may check an inactive account at its PDS. An
+     * account marked inactive with no status gave no reason the PDS cannot
+     * see, so it is checked too.
+     */
+    public static function liftedByPds(?string $status): bool
+    {
+        return $status === null || in_array($status, self::LIFTED_BY_PDS, true);
+    }
+
     public function __construct(
         protected Connection $connection,
     ) {
