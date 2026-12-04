@@ -24,6 +24,16 @@ use SocialDept\AtpAppview\Features;
 
 Its sign-up codes are [invite codes](../getting-started/invites.md), part of auth, so one code works for a sign-up on the PDS and a sign-in with any account. Its settings are in `config/atp-appview/hosting.php`, published with the rest of the config by `php artisan vendor:publish --tag=atp-appview-config`. Run `php artisan migrate` for its tables, and add `Features::schedule()` to `routes/console.php` for the invite cleanup and the disposable email list update. See [Features](../getting-started/features.md).
 
+To run the PDS in some environments only, list the feature behind an env value of the app's own. Its tables, routes and commands then exist only where it is on:
+
+```php
+'features' => [
+    ...(env('APP_HOSTING_ENABLED', false) ? [Features::hosting()] : []),
+],
+```
+
+Code that works with or without hosting checks `Hosting::on()` before it reads the feature's tables, and `Hosting::serving()` before it asks the PDS for anything. `serving()` is true only when the feature is on and `hosting.hostname` is set, so the rest of the package, such as invite codes, never waits on a PDS that is not set up.
+
 The local driver runs the PDS in Docker, so the server needs Docker too. Two optional packages add to it:
 
 | Package | Needed for |

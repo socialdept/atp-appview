@@ -54,9 +54,10 @@ class Invites
     public function issue(?Model $by = null, int $uses = 1, ?int $expiresIn = null, ?string $for = null, ?string $owner = null, string $source = Invite::ISSUED, ?Model $user = null): Invite
     {
         $uses = max(1, $uses);
-        // With the hosting feature on, the PDS makes the code, so it works
-        // for a sign-up there too. The row stays the only authority on it.
-        $onPds = Hosting::on();
+        // With the hosting feature serving a PDS, the PDS makes the code, so
+        // it works for a sign-up there too. The row stays the only authority
+        // on it. Without a hostname there is no PDS to ask.
+        $onPds = Hosting::serving();
 
         $invite = new Invite([
             'code' => $onPds ? Host::driver()->issueInvite($uses, $owner) : $this->newCode(),
@@ -393,7 +394,7 @@ class Invites
         $access = Access::query()->firstOrNew(['did' => $did]);
         $access->forceFill(['state' => Access::REVOKED, 'revoked_at' => CarbonImmutable::now()])->save();
 
-        if ($takedown && $this->hosted($did)) {
+        if ($takedown && Hosting::serving() && $this->hosted($did)) {
             \SocialDept\AtpAppview\Facades\Host::moderation()->account($did)->by($by)->because($reason ?? 'Access revoked')->takedown();
         }
 
@@ -521,7 +522,7 @@ class Invites
      */
     private function disableOnPds(array $codes): void
     {
-        if ($codes === [] || ! Hosting::on()) {
+        if ($codes === [] || ! Hosting::serving()) {
             return;
         }
 

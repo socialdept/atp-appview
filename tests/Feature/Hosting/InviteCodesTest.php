@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use SocialDept\AtpAppview\Facades\Host;
 use SocialDept\AtpAppview\Facades\Invites;
+use SocialDept\AtpAppview\Features\Hosting;
 use SocialDept\AtpAppview\Hosting\Events\AccountDeactivated;
 use SocialDept\AtpAppview\Hosting\Models\HostedAccount;
 use SocialDept\AtpAppview\Invites\Models\Access;
@@ -67,6 +68,18 @@ class InviteCodesTest extends HostingTestCase
         // Claiming again records nothing more.
         Host::claim('did:plc:alice');
         $this->assertSame(1, InviteUse::query()->count());
+    }
+
+    public function test_a_code_is_made_here_when_no_pds_hostname_is_set(): void
+    {
+        $this->app['config']->set('atp-appview.hosting.hostname', '');
+
+        $invite = Invites::issue();
+
+        $this->assertFalse($invite->on_pds);
+        $this->assertSame([], $this->pds->issuedFor);
+        $this->assertFalse(Hosting::serving());
+        $this->assertTrue(Hosting::on());
     }
 
     public function test_a_pds_code_spent_at_sign_in_is_disabled_on_the_pds(): void

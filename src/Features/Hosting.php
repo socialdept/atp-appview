@@ -249,6 +249,16 @@ class Hosting implements Feature
     }
 
     /**
+     * Whether a PDS is served here: the feature is on and has a hostname.
+     * Code that asks the PDS for something checks this, not on(), so an app
+     * with the feature listed but no PDS set up keeps working without it.
+     */
+    public static function serving(): bool
+    {
+        return self::on() && trim((string) config('atp-appview.hosting.hostname')) !== '';
+    }
+
+    /**
      * @throws LogicException when the feature is off
      */
     public static function ensureOn(): void

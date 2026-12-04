@@ -111,7 +111,7 @@ When an account is deleted, it is kept in the tree with everyone it brought in, 
 
 ## Codes with the hosting feature
 
-With the [hosting feature](../hosting/README.md) on, the PDS makes every code, so a code works both ways: to make an account on the app's PDS, or to sign in with an account that already exists. The hosting feature's sign-up codes live in the same table.
+With the [hosting feature](../hosting/README.md) serving a PDS (on, with `hosting.hostname` set), the PDS makes every code, so a code works both ways: to make an account on the app's PDS, or to sign in with an account that already exists. The hosting feature's sign-up codes live in the same table.
 
 - A sign-up on the PDS checks the code here first, then the PDS spends its own copy. The use is recorded (`path: sign_up`) and the new account is let in.
 - A sign-in with a code records its use (`path: sign_in`). When that spends the code's last use, its copy on the PDS is disabled, so it cannot also make an account.
