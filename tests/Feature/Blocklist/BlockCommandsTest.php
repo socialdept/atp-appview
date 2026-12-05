@@ -3,6 +3,7 @@
 namespace SocialDept\AtpAppview\Tests\Feature\Blocklist;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use SocialDept\AtpAppview\AtpAppviewServiceProvider;
 use SocialDept\AtpAppview\Blocklist\BlockKind;
 use SocialDept\AtpAppview\Models\Block;
@@ -77,5 +78,17 @@ class BlockCommandsTest extends TestCase
         $this->artisan('appview:unblock', ['subject' => 'did:plc:bad'])->expectsOutputToContain('1 repo sent to Tap')->assertSuccessful();
         $this->artisan('appview:unblock', ['subject' => 'did:plc:bad'])->assertFailed();
         $this->artisan('appview:blocks')->expectsOutputToContain('No block rules')->assertSuccessful();
+    }
+
+    public function test_unblocking_on_jetstream_says_the_repos_are_read_from_their_pds(): void
+    {
+        config(['atp-appview.ingest.source' => 'jetstream', 'atp-appview.ingest.collections' => ['app.example.post']]);
+        Queue::fake();
+        $this->artisan('appview:block', ['subject' => 'did:plc:bad'])->assertSuccessful();
+
+        $this->artisan('appview:unblock', ['subject' => 'did:plc:bad'])
+            ->expectsOutputToContain('1 repo queued to read again from their PDS, in 1 collection')
+            ->doesntExpectOutputToContain('Tap')
+            ->assertSuccessful();
     }
 }

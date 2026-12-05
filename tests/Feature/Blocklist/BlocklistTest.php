@@ -7,8 +7,10 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use SocialDept\AtpAppview\AtpAppviewServiceProvider;
 use SocialDept\AtpAppview\Blocklist\Blocklist;
+use SocialDept\AtpAppview\Blocklist\ReconcileUnblocked;
 use SocialDept\AtpAppview\Index\RecordIndexer;
 use SocialDept\AtpAppview\Ingest\Batch;
 use SocialDept\AtpAppview\Ingest\Events\IdentityEvent;
@@ -273,6 +275,45 @@ class BlocklistTest extends TestCase
         $this->assertSame(0, Block::count());
     }
 
+    public function test_on_jetstream_blocking_never_calls_tap(): void
+    {
+        $this->useJetstream();
+
+        $this->assertSame([], $this->blocklist()->block('did:plc:bad')->removedFromTap);
+        $this->filter([new IdentityEvent(1, 'did:plc:bad', 'bad.test', true, null), $this->record('did:plc:bad', 'app.example.post')]);
+
+        $this->assertCount(0, $this->sentTo(self::TAP));
+    }
+
+    public function test_on_jetstream_unblocking_reads_the_covered_collections_from_each_pds(): void
+    {
+        $this->useJetstream();
+        Queue::fake();
+        $this->blocklist()->block('did:plc:bad');
+        $this->blocklist()->block('did:plc:part', 'app.example.like');
+
+        $blanket = $this->blocklist()->unblock('did:plc:bad');
+        $partial = $this->blocklist()->unblock('did:plc:part', 'app.example.like');
+
+        $this->assertSame(['did:plc:bad'], $blanket->backfilledFromPds);
+        $this->assertSame(['app.example.post', 'app.example.like'], $blanket->backfilledCollections);
+        $this->assertSame(['app.example.like'], $partial->backfilledCollections);
+        Queue::assertPushed(ReconcileUnblocked::class, fn (ReconcileUnblocked $job) => $job->dids === ['did:plc:bad'] && $job->collections === ['app.example.post', 'app.example.like']);
+        Queue::assertPushed(ReconcileUnblocked::class, fn (ReconcileUnblocked $job) => $job->dids === ['did:plc:part'] && $job->collections === ['app.example.like']);
+        $this->assertCount(0, $this->sentTo(self::TAP));
+    }
+
+    public function test_on_jetstream_unblocking_leaves_repos_another_rule_still_covers(): void
+    {
+        $this->useJetstream();
+        Queue::fake();
+        $this->blocklist()->block('did:plc:bad', 'app.example.like');
+        $this->blocklist()->block('did:plc:bad');
+
+        $this->assertSame([], $this->blocklist()->unblock('did:plc:bad', 'app.example.like')->backfilledFromPds);
+        Queue::assertNothingPushed();
+    }
+
     public function test_the_buffer_hands_handlers_the_filtered_batch_and_acknowledges_everything(): void
     {
         $this->blocklist()->block('did:plc:bad');
@@ -318,6 +359,11 @@ class BlocklistTest extends TestCase
         // The removals came from the blanket rules themselves.
         $added = collect($this->sentTo(self::TAP.'/repos/add'))->flatMap(fn (Request $r) => $r['dids'])->all();
         $this->assertSame(['did:plc:part', 'did:plc:good'], $added);
+    }
+
+    protected function useJetstream(): void
+    {
+        config(['atp-appview.ingest.source' => 'jetstream', 'atp-appview.ingest.collections' => ['app.example.post', 'app.example.like']]);
     }
 
     protected function blocklist(): Blocklist

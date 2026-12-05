@@ -9,8 +9,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use SocialDept\AtpAppview\Backfill\Backfills;
 use SocialDept\AtpAppview\Index\RecordValues;
 use SocialDept\AtpAppview\Ingest\Batch;
+use SocialDept\AtpAppview\Ingest\Collections;
 use SocialDept\AtpAppview\Ingest\Events\IdentityEvent;
 use SocialDept\AtpAppview\Ingest\Events\RecordEvent;
 use SocialDept\AtpAppview\Ingest\TapAdmin;
@@ -28,7 +30,8 @@ use Throwable;
  * - At ingest, matching record events are dropped before any handler sees
  *   them, and acknowledged so Tap does not redeliver them.
  * - In Tap, a blanket rule stops Tap following the repos it covers, so Tap
- *   does not spend a backfill on them.
+ *   does not spend a backfill on them. With Jetstream as the source there
+ *   is no Tap, so this is skipped.
  * - In appview:discover, repos under a blanket rule are never added to Tap.
  *
  * Rules live in atp_blocks. Changing them bumps a version in the cache, and a
@@ -79,7 +82,7 @@ class Blocklist
 
         $purged = $purge ? $this->purge($block, $progress) : 0;
 
-        if (! $block->isBlanket()) {
+        if (! $block->isBlanket() || Backfills::reconciles()) {
             return new BlockOutcome($block, $purged);
         }
 
@@ -96,7 +99,8 @@ class Blocklist
 
     /**
      * Remove a rule. The repos it covered are backfilled again, since the
-     * records it dropped were never indexed.
+     * records it dropped were never indexed: by Tap, or with Jetstream as the
+     * source, by reading them from each repo's PDS.
      *
      * @return BlockOutcome|null Null when there was no such rule
      */
@@ -118,6 +122,10 @@ class Blocklist
         $repos = $this->reposUnder($block);
         $this->refresh();
         $dids = array_values(array_filter(array_keys($repos), fn (string $did) => ! $this->matchesRepo($did, $repos[$did])));
+
+        if (Backfills::reconciles()) {
+            return $this->backfillFromPds($block, $dids);
+        }
 
         try {
             if ($block->isBlanket()) {
@@ -393,6 +401,34 @@ class Blocklist
     }
 
     /**
+     * Queue the repos the rule covered to be read from their PDSes, in each
+     * collection the index ingests that the rule covered.
+     *
+     * @param  array<int, string>  $dids
+     */
+    protected function backfillFromPds(Block $block, array $dids): BlockOutcome
+    {
+        $collections = array_values(array_filter(
+            Collections::all(),
+            fn (string $collection) => ! str_contains($collection, '*') && $block->coversCollection($collection),
+        ));
+
+        if ($dids === [] || $collections === []) {
+            return new BlockOutcome($block, backfilledCollections: $collections);
+        }
+
+        try {
+            foreach (array_chunk($dids, max(1, (int) config('atp-appview.backfill.reconcile_chunk', 25))) as $chunk) {
+                ReconcileUnblocked::dispatch($chunk, $collections);
+            }
+        } catch (Throwable $e) {
+            return new BlockOutcome($block, backfillError: $e->getMessage());
+        }
+
+        return new BlockOutcome($block, backfilledFromPds: $dids, backfilledCollections: $collections);
+    }
+
+    /**
      * Tap adds repos back by itself: on a firehose commit to its signal
      * collection, and when its crawler enumerates. So a repo under a blanket
      * rule can return after being removed. Each time one shows up again it
@@ -403,6 +439,10 @@ class Blocklist
      */
     protected function removeFromTapAgain(array $dids): void
     {
+        if (Backfills::reconciles()) {
+            return;
+        }
+
         $due = array_values(array_filter(
             $dids,
             fn (string $did) => $this->cache->add('atp-appview:blocklist:removed:'.$did, true, self::REMOVAL_INTERVAL),
