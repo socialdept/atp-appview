@@ -17,6 +17,7 @@ use SocialDept\AtpAppview\Search\Search;
 use SocialDept\AtpAppview\Standing\Standing;
 use SocialDept\AtpAppview\Tests\Fixtures\Search\EmojiNames;
 use SocialDept\AtpAppview\Tests\Fixtures\Search\FollowedFirst;
+use SocialDept\AtpAppview\Tests\Fixtures\Search\OkRkeysOnly;
 use SocialDept\AtpAppview\Tests\Fixtures\Search\RecordingRanker;
 use SocialDept\AtpAppview\Tests\Fixtures\Views\ShelfView;
 use SocialDept\AtpAppview\Tests\Fixtures\Views\ThingView;
@@ -246,6 +247,35 @@ class SearchTest extends TestCase
         $this->assertSame(['older', 'liked'], $this->found(['q' => 'cats', 'sort' => 'latest']));
     }
 
+    public function test_an_app_constraint_applies_before_counting_paging_and_ranking(): void
+    {
+        $liked = $this->index(self::BOB, self::THING, 'nope-liked', ['text' => 'cats'], '2026-10-21T06:00:00Z');
+        $this->index(self::CAROL, self::THING, 'ok-older', ['text' => 'cats'], '2026-10-21T01:00:00Z');
+        $this->index(self::DAVE, self::THING, 'ok-newer', ['text' => 'cats'], '2026-10-21T09:00:00Z');
+        $this->index(self::ALICE, self::THING, 'nope-newest', ['text' => 'cats'], '2026-10-21T11:00:00Z');
+
+        foreach (range(1, 40) as $i) {
+            $this->index("did:plc:fan{$i}", self::LIKE, "l{$i}", ['subject' => ['uri' => $liked]]);
+        }
+
+        config()->set('atp-appview.search.constraint', OkRkeysOnly::class);
+
+        $first = Xrpc::as(null)->query('com.example.search.searchRecords', ['q' => 'cats', 'limit' => 1]);
+        $this->assertSame(2, $first['hitsTotal'], 'The total counts only what the constraint allows.');
+        $this->assertSame(['ok-newer'], $this->found(['q' => 'cats', 'limit' => 1]), 'A page is full, not a page with the refused record taken out.');
+        $this->assertSame(['ok-older'], $this->found(['q' => 'cats', 'limit' => 1, 'cursor' => $first['cursor']]));
+        $this->assertSame(['ok-newer', 'ok-older'], $this->found(['q' => 'cats', 'sort' => 'top']), 'Top never ranks a refused record, however liked.');
+    }
+
+    public function test_a_constraint_must_implement_the_contract(): void
+    {
+        $this->index(self::BOB, self::THING, 'a', ['text' => 'cats']);
+        config()->set('atp-appview.search.constraint', \stdClass::class);
+
+        $this->expectException(LogicException::class);
+        $this->found(['q' => 'cats']);
+    }
+
     public function test_a_query_the_index_cannot_answer_is_refused(): void
     {
         foreach ([['q' => ''], ['q' => '!?'], ['q' => 'cats', 'lang' => 'en'], ['q' => 'cats', 'mentions' => 'bob.test'], ['q' => 'cats', 'collection' => 'com.example.other'], ['q' => 'cats', 'since' => 'soon'], ['q' => 'x', 'collection' => self::STATUS, 'tag' => ['a']]] as $params) {
@@ -295,6 +325,19 @@ class SearchTest extends TestCase
         $this->assertSame('2', $first['cursor']);
         $this->assertCount(1, Xrpc::as(null)->query('com.example.search.searchAccounts', ['q' => 'cats', 'limit' => 2, 'cursor' => '2'])['actors']);
         $this->assertSame(['erin.test'], $handles(Xrpc::as(null)->query('com.example.search.searchAccounts', ['q' => 'erin'])['actors']), 'An account without a profile is found by handle.');
+    }
+
+    public function test_account_search_reads_every_profile_source(): void
+    {
+        config()->set('atp-appview.profiles.sources', [['collection' => self::PROFILE], ['collection' => 'com.example.other.profile']]);
+        config()->set('atp-appview.ingest.collections', [...config('atp-appview.ingest.collections'), 'com.example.other.profile']);
+        DB::table('atp_identities')->insert(['did' => self::BOB, 'handle' => 'b.test', 'active' => true, 'updated_at' => now()]);
+        $this->index(self::BOB, 'com.example.other.profile', 'self', ['displayName' => 'Gardening Notes', 'description' => 'Allotments']);
+
+        $handles = fn (string $nsid, string $q) => array_column(Xrpc::as(null)->query($nsid, ['q' => $q])['actors'], 'handle');
+
+        $this->assertSame(['b.test'], $handles('com.example.search.searchAccountsTypeahead', 'garden'), 'Named only in the second source.');
+        $this->assertSame(['b.test'], $handles('com.example.search.searchAccounts', 'notes allotments'));
     }
 
     protected function score(string $did, float $value): void

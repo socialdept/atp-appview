@@ -44,6 +44,12 @@ return [
     // follows the author.
     'ranker' => SocialDept\AtpAppview\Search\Rankers\RecentEngagement::class,
 
+    // A condition of your own on what a record search can find: a class
+    // implementing Search\Contracts\SearchConstraint, given the query of
+    // matching records before it is counted, paged or ranked. Null adds
+    // none.
+    'constraint' => null,
+
     // The methods, under your own names. Null leaves one off.
     //
     //     'records' => 'com.example.search.searchRecords',       // as searchPosts

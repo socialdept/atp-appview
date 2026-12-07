@@ -14,6 +14,7 @@ use SocialDept\AtpAppview\Index\RecordValues;
 use SocialDept\AtpAppview\Index\ValueHash;
 use SocialDept\AtpAppview\Models\Record;
 use SocialDept\AtpAppview\Profiles\Profiles;
+use SocialDept\AtpAppview\Search\Contracts\SearchConstraint;
 use SocialDept\AtpAppview\Search\Contracts\SearchText;
 use SocialDept\AtpAppview\Search\Contracts\TopRanker;
 use SocialDept\AtpAppview\Search\Rankers\RecentEngagement;
@@ -38,6 +39,12 @@ class Search
      * How many recent matches Top ranks.
      */
     public const TOP_CANDIDATES = 1000;
+
+    /**
+     * Where hitsTotal stops counting. The lexicon allows a truncated total,
+     * and counting every match of a common word cost seconds a page.
+     */
+    public const HITS_CAP = 1000;
 
     /**
      * @return array<string, array<string, mixed>> By collection
@@ -126,7 +133,7 @@ class Search
         return array_filter([
             'records' => array_values(array_filter(array_map(fn (string $uri) => $views[$uri] ?? null, $uris))),
             'cursor' => $next,
-            'hitsTotal' => (clone $base)->count(),
+            'hitsTotal' => $this->hitsTotal($base),
         ], fn ($value) => $value !== null);
     }
 
@@ -154,14 +161,10 @@ class Search
             ->whereNotNull('i.handle')
             ->where('i.active', true)
             ->select('i.did');
-        [$name, $description] = $this->profileColumns($query);
 
         if ($typeahead) {
             $like = self::escapeLike($term);
-            $query->where(fn (Builder $match) => $match
-                ->where('i.handle', 'like', "{$like}%")
-                ->orWhereRaw("lower({$name}) like ?", ["{$like}%"])
-                ->orWhereRaw("lower({$name}) like ?", ["% {$like}%"]));
+            $query->joinSub($this->accountsMatching(["{$like}%"], ["{$like}%", "% {$like}%"], description: false), 'm0', 'm0.did', '=', 'i.did');
         } else {
             $words = Field::words($term);
 
@@ -169,12 +172,9 @@ class Search
                 return ['actors' => []];
             }
 
-            foreach ($words as $word) {
+            foreach (array_values($words) as $n => $word) {
                 $like = '%'.self::escapeLike($word).'%';
-                $query->where(fn (Builder $match) => $match
-                    ->where('i.handle', 'like', $like)
-                    ->orWhereRaw("lower({$name}) like ?", [$like])
-                    ->orWhereRaw("lower({$description}) like ?", [$like]));
+                $query->joinSub($this->accountsMatching([$like], [$like], description: true), "m{$n}", "m{$n}.did", '=', 'i.did');
             }
         }
 
@@ -285,6 +285,8 @@ class Search
                 }
             }
         }
+
+        self::constraint()?->apply($records, $query);
 
         return $records;
     }
@@ -417,6 +419,27 @@ class Search
     }
 
     /**
+     * The app's own condition on the records a search can find, if
+     * atp-appview.search.constraint names one.
+     */
+    public static function constraint(): ?SearchConstraint
+    {
+        $class = config('atp-appview.search.constraint');
+
+        if ($class === null) {
+            return null;
+        }
+
+        $constraint = app((string) $class);
+
+        if (! $constraint instanceof SearchConstraint) {
+            throw new \LogicException('atp-appview.search.constraint must implement '.SearchConstraint::class.'.');
+        }
+
+        return $constraint;
+    }
+
+    /**
      * The index keys of these collections' search fields, by key id, each
      * with its source's name.
      *
@@ -442,27 +465,60 @@ class Search
     }
 
     /**
-     * Join the first profile source, and the SQL for its display name and
-     * description.
-     *
-     * @return array{0: string, 1: string}
+     * How many records match, up to HITS_CAP.
      */
-    protected function profileColumns(Builder $query): array
+    protected function hitsTotal(\Illuminate\Database\Eloquent\Builder $base): int
     {
-        $source = app(Profiles::class)->sources()[0] ?? null;
+        $matches = (clone $base)->select($base->getModel()->qualifyColumn('id'))->limit(self::HITS_CAP);
 
-        if ($source === null) {
-            return ["''", "''"];
+        return $this->connection()->query()->fromSub($matches, 'hits')->count();
+    }
+
+    /**
+     * The DIDs whose handle or profile matches, as a union joined once. Written
+     * as `handle like ? or did in (profiles)`, MySQL ran the profile subquery
+     * once per identity, a full scan each time.
+     *
+     * @param  array<int, string>  $handles
+     * @param  array<int, string>  $names
+     */
+    protected function accountsMatching(array $handles, array $names, bool $description): Builder
+    {
+        $matches = $this->connection()->table('atp_identities')->select('did')
+            ->where(function (Builder $match) use ($handles) {
+                foreach ($handles as $pattern) {
+                    $match->orWhere('handle', 'like', $pattern);
+                }
+            });
+
+        $sources = app(Profiles::class)->sources();
+
+        if ($sources === []) {
+            return $matches;
         }
 
-        $query->leftJoin('atp_records as p', fn ($join) => $join->on('p.did', '=', 'i.did')
-            ->where('p.collection', $source->collection)
-            ->where('p.rkey', $source->rkey)
-            ->whereNull('p.deleted_at'));
+        $profiles = $this->connection()->table('atp_records')->select('did');
+        $grammar = $profiles->getGrammar();
+        $columns = [$grammar->wrap('record->displayName')];
 
-        $grammar = $query->getGrammar();
+        if ($description) {
+            $columns[] = $grammar->wrap('record->description');
+        }
 
-        return ["coalesce({$grammar->wrap('p.record->displayName')}, '')", "coalesce({$grammar->wrap('p.record->description')}, '')"];
+        return $matches->union($profiles
+            ->where(function (Builder $profile) use ($sources) {
+                foreach ($sources as $source) {
+                    $profile->orWhere(fn (Builder $one) => $one->where('collection', $source->collection)->where('rkey', $source->rkey));
+                }
+            })
+            ->whereNull('deleted_at')
+            ->where(function (Builder $match) use ($columns, $names) {
+                foreach ($columns as $column) {
+                    foreach ($names as $pattern) {
+                        $match->orWhereRaw("lower(coalesce({$column}, '')) like ?", [$pattern]);
+                    }
+                }
+            }));
     }
 
     protected static function escapeLike(string $value): string

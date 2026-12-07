@@ -46,13 +46,33 @@ class EmojiNames implements SearchText
 
 None is on by default, since Bluesky's own names only fit an app indexing Bluesky's posts. The same searches are PHP methods on `Search\Search`.
 
-**Records** take `q`, `sort` (`latest` or `top`), `since`, `until`, `author` (a DID or a handle), `tag` (one or more, read from the source named `tags`), `limit` (up to 100) and `cursor`, plus an optional `collection`. They answer `{records, cursor, hitsTotal}`, each record as its collection's view. `mentions`, `lang`, `domain` and `url` are refused with `BadQueryString`, as is a query with no words or tags.
+**Records** take `q`, `sort` (`latest` or `top`), `since`, `until`, `author` (a DID or a handle), `tag` (one or more, read from the source named `tags`), `limit` (up to 100) and `cursor`, plus an optional `collection`. They answer `{records, cursor, hitsTotal}`, each record as its collection's view. `hitsTotal` stops counting at 1,000 (`Search::HITS_CAP`), which the lexicon allows. `mentions`, `lang`, `domain` and `url` are refused with `BadQueryString`, as is a query with no words or tags.
 
 ```php
 $search->records(new SearchQuery('cats', viewer: $did, sort: Search::TOP));
 ```
 
 What the viewer should not see is left out before counting and paging: accounts blocked either way or muted, muted words, and what moderation hides or holds for review.
+
+## Narrowing what a search finds
+
+The package leaves out what the viewer should not see. An app with its own rule about which records can be found, such as only records it has checked, names a class implementing `Search\Contracts\SearchConstraint` in `search.constraint`:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use SocialDept\AtpAppview\Search\Contracts\SearchConstraint;
+use SocialDept\AtpAppview\Search\SearchQuery;
+
+class ApprovedOnly implements SearchConstraint
+{
+    public function apply(Builder $records, SearchQuery $query): void
+    {
+        $records->whereIn('did', Approved::query()->select('did'));
+    }
+}
+```
+
+It gets the query of matching records before it is counted, paged or ranked, so `hitsTotal`, every page and Top's candidates already follow it. Filtering the results afterwards would leave short pages and a total counting records nobody sees.
 
 ## Latest and Top
 
