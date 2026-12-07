@@ -41,6 +41,12 @@ class Search
     public const TOP_CANDIDATES = 1000;
 
     /**
+     * Where hitsTotal stops counting. The lexicon allows a truncated total,
+     * and counting every match of a common word cost seconds a page.
+     */
+    public const HITS_CAP = 1000;
+
+    /**
      * @return array<string, array<string, mixed>> By collection
      */
     public static function collections(): array
@@ -127,7 +133,7 @@ class Search
         return array_filter([
             'records' => array_values(array_filter(array_map(fn (string $uri) => $views[$uri] ?? null, $uris))),
             'cursor' => $next,
-            'hitsTotal' => (clone $base)->count(),
+            'hitsTotal' => $this->hitsTotal($base),
         ], fn ($value) => $value !== null);
     }
 
@@ -456,6 +462,16 @@ class Search
         }
 
         return $keys;
+    }
+
+    /**
+     * How many records match, up to HITS_CAP.
+     */
+    protected function hitsTotal(\Illuminate\Database\Eloquent\Builder $base): int
+    {
+        $matches = (clone $base)->select($base->getModel()->qualifyColumn('id'))->limit(self::HITS_CAP);
+
+        return $this->connection()->query()->fromSub($matches, 'hits')->count();
     }
 
     /**
