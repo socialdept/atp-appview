@@ -54,6 +54,26 @@ $search->records(new SearchQuery('cats', viewer: $did, sort: Search::TOP));
 
 What the viewer should not see is left out before counting and paging: accounts blocked either way or muted, muted words, and what moderation hides or holds for review.
 
+## Narrowing what a search finds
+
+The package leaves out what the viewer should not see. An app with its own rule about which records can be found, such as only records it has checked, names a class implementing `Search\Contracts\SearchConstraint` in `search.constraint`:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use SocialDept\AtpAppview\Search\Contracts\SearchConstraint;
+use SocialDept\AtpAppview\Search\SearchQuery;
+
+class ApprovedOnly implements SearchConstraint
+{
+    public function apply(Builder $records, SearchQuery $query): void
+    {
+        $records->whereIn('did', Approved::query()->select('did'));
+    }
+}
+```
+
+It gets the query of matching records before it is counted, paged or ranked, so `hitsTotal`, every page and Top's candidates already follow it. Filtering the results afterwards would leave short pages and a total counting records nobody sees.
+
 ## Latest and Top
 
 **Latest** is matches newest first. **Top** takes the newest thousand matches of the last `window_days` (7 by default) and orders them with the app's ranker. When nothing matches inside the window, it ranks the newest thousand matches instead, so Top is never empty while Latest has results.

@@ -14,6 +14,7 @@ use SocialDept\AtpAppview\Index\RecordValues;
 use SocialDept\AtpAppview\Index\ValueHash;
 use SocialDept\AtpAppview\Models\Record;
 use SocialDept\AtpAppview\Profiles\Profiles;
+use SocialDept\AtpAppview\Search\Contracts\SearchConstraint;
 use SocialDept\AtpAppview\Search\Contracts\SearchText;
 use SocialDept\AtpAppview\Search\Contracts\TopRanker;
 use SocialDept\AtpAppview\Search\Rankers\RecentEngagement;
@@ -286,6 +287,8 @@ class Search
             }
         }
 
+        self::constraint()?->apply($records, $query);
+
         return $records;
     }
 
@@ -414,6 +417,27 @@ class Search
         }
 
         return $ranker;
+    }
+
+    /**
+     * The app's own condition on the records a search can find, if
+     * atp-appview.search.constraint names one.
+     */
+    public static function constraint(): ?SearchConstraint
+    {
+        $class = config('atp-appview.search.constraint');
+
+        if ($class === null) {
+            return null;
+        }
+
+        $constraint = app((string) $class);
+
+        if (! $constraint instanceof SearchConstraint) {
+            throw new \LogicException('atp-appview.search.constraint must implement '.SearchConstraint::class.'.');
+        }
+
+        return $constraint;
     }
 
     /**
