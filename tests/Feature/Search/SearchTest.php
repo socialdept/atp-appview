@@ -327,6 +327,19 @@ class SearchTest extends TestCase
         $this->assertSame(['erin.test'], $handles(Xrpc::as(null)->query('com.example.search.searchAccounts', ['q' => 'erin'])['actors']), 'An account without a profile is found by handle.');
     }
 
+    public function test_account_search_reads_every_profile_source(): void
+    {
+        config()->set('atp-appview.profiles.sources', [['collection' => self::PROFILE], ['collection' => 'com.example.other.profile']]);
+        config()->set('atp-appview.ingest.collections', [...config('atp-appview.ingest.collections'), 'com.example.other.profile']);
+        DB::table('atp_identities')->insert(['did' => self::BOB, 'handle' => 'b.test', 'active' => true, 'updated_at' => now()]);
+        $this->index(self::BOB, 'com.example.other.profile', 'self', ['displayName' => 'Gardening Notes', 'description' => 'Allotments']);
+
+        $handles = fn (string $nsid, string $q) => array_column(Xrpc::as(null)->query($nsid, ['q' => $q])['actors'], 'handle');
+
+        $this->assertSame(['b.test'], $handles('com.example.search.searchAccountsTypeahead', 'garden'), 'Named only in the second source.');
+        $this->assertSame(['b.test'], $handles('com.example.search.searchAccounts', 'notes allotments'));
+    }
+
     protected function score(string $did, float $value): void
     {
         DB::table('atp_standing')->upsert([['subject' => $did, 'kind' => Standing::SCORE, 'value' => $value, 'computed_at' => now(), 'stale_at' => now()->addDay()]], ['subject', 'kind'], ['value', 'stale_at']);

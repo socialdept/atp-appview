@@ -155,14 +155,10 @@ class Search
             ->whereNotNull('i.handle')
             ->where('i.active', true)
             ->select('i.did');
-        [$name, $description] = $this->profileColumns($query);
 
         if ($typeahead) {
             $like = self::escapeLike($term);
-            $query->where(fn (Builder $match) => $match
-                ->where('i.handle', 'like', "{$like}%")
-                ->orWhereRaw("lower({$name}) like ?", ["{$like}%"])
-                ->orWhereRaw("lower({$name}) like ?", ["% {$like}%"]));
+            $query->joinSub($this->accountsMatching(["{$like}%"], ["{$like}%", "% {$like}%"], description: false), 'm0', 'm0.did', '=', 'i.did');
         } else {
             $words = Field::words($term);
 
@@ -170,12 +166,9 @@ class Search
                 return ['actors' => []];
             }
 
-            foreach ($words as $word) {
+            foreach (array_values($words) as $n => $word) {
                 $like = '%'.self::escapeLike($word).'%';
-                $query->where(fn (Builder $match) => $match
-                    ->where('i.handle', 'like', $like)
-                    ->orWhereRaw("lower({$name}) like ?", [$like])
-                    ->orWhereRaw("lower({$description}) like ?", [$like]));
+                $query->joinSub($this->accountsMatching([$like], [$like], description: true), "m{$n}", "m{$n}.did", '=', 'i.did');
             }
         }
 
@@ -466,27 +459,50 @@ class Search
     }
 
     /**
-     * Join the first profile source, and the SQL for its display name and
-     * description.
+     * The DIDs whose handle or profile matches, as a union joined once. Written
+     * as `handle like ? or did in (profiles)`, MySQL ran the profile subquery
+     * once per identity, a full scan each time.
      *
-     * @return array{0: string, 1: string}
+     * @param  array<int, string>  $handles
+     * @param  array<int, string>  $names
      */
-    protected function profileColumns(Builder $query): array
+    protected function accountsMatching(array $handles, array $names, bool $description): Builder
     {
-        $source = app(Profiles::class)->sources()[0] ?? null;
+        $matches = $this->connection()->table('atp_identities')->select('did')
+            ->where(function (Builder $match) use ($handles) {
+                foreach ($handles as $pattern) {
+                    $match->orWhere('handle', 'like', $pattern);
+                }
+            });
 
-        if ($source === null) {
-            return ["''", "''"];
+        $sources = app(Profiles::class)->sources();
+
+        if ($sources === []) {
+            return $matches;
         }
 
-        $query->leftJoin('atp_records as p', fn ($join) => $join->on('p.did', '=', 'i.did')
-            ->where('p.collection', $source->collection)
-            ->where('p.rkey', $source->rkey)
-            ->whereNull('p.deleted_at'));
+        $profiles = $this->connection()->table('atp_records')->select('did');
+        $grammar = $profiles->getGrammar();
+        $columns = [$grammar->wrap('record->displayName')];
 
-        $grammar = $query->getGrammar();
+        if ($description) {
+            $columns[] = $grammar->wrap('record->description');
+        }
 
-        return ["coalesce({$grammar->wrap('p.record->displayName')}, '')", "coalesce({$grammar->wrap('p.record->description')}, '')"];
+        return $matches->union($profiles
+            ->where(function (Builder $profile) use ($sources) {
+                foreach ($sources as $source) {
+                    $profile->orWhere(fn (Builder $one) => $one->where('collection', $source->collection)->where('rkey', $source->rkey));
+                }
+            })
+            ->whereNull('deleted_at')
+            ->where(function (Builder $match) use ($columns, $names) {
+                foreach ($columns as $column) {
+                    foreach ($names as $pattern) {
+                        $match->orWhereRaw("lower(coalesce({$column}, '')) like ?", [$pattern]);
+                    }
+                }
+            }));
     }
 
     protected static function escapeLike(string $value): string
