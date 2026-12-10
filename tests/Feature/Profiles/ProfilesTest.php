@@ -119,6 +119,24 @@ class ProfilesTest extends TestCase
         $this->assertSame('Another bio', $profile['description']);
     }
 
+    public function test_merging_filled_passes_over_an_empty_record_and_never_mixes_sources(): void
+    {
+        config(['atp-appview.profiles.merge' => 'filled']);
+        $this->account('did:plc:alice');
+        $this->account('did:plc:bob');
+        $this->profile('did:plc:alice', self::OWN, ['displayName' => ' ', 'description' => '']);
+        $this->profile('did:plc:alice', self::BSKY, ['displayName' => 'Alice elsewhere', 'description' => 'Another bio']);
+        $this->profile('did:plc:bob', self::OWN, ['displayName' => 'Bob']);
+        $this->profile('did:plc:bob', self::BSKY, ['displayName' => 'Bob elsewhere', 'description' => 'Another bio']);
+
+        $profiles = $this->profiles()->for(['did:plc:alice', 'did:plc:bob']);
+
+        $this->assertSame('Alice elsewhere', $profiles['did:plc:alice']['displayName']);
+        $this->assertSame('Another bio', $profiles['did:plc:alice']['description']);
+        $this->assertSame('Bob', $profiles['did:plc:bob']['displayName']);
+        $this->assertNull($profiles['did:plc:bob']['description']);
+    }
+
     public function test_an_account_the_index_does_not_know_is_fetched_in_order_and_cached_its_absence_too(): void
     {
         Http::fake([
