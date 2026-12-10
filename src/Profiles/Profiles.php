@@ -19,8 +19,10 @@ use Throwable;
  * By default the first source holding a record for the account is its
  * profile, empty fields and all: nothing falls through from a later source.
  * With merge set to `field`, each standard field takes the first source that
- * has it instead. An account no source has a record for is its DID and
- * handle, with displayName left null for clients to fall back to the handle.
+ * has it instead. With `filled`, a record with no standard field set is passed
+ * over, and the first one with any is the whole profile. An account no source
+ * has a record for is its DID and handle, with displayName left null for
+ * clients to fall back to the handle.
  *
  * Records come from the index when it ingests the collection and knows the
  * account. Otherwise they are fetched from Slingshot, in parallel, and cached,
@@ -315,8 +317,14 @@ class Profiles
         $profile = [];
         $chosen = null;
 
+        $merge = config('atp-appview.profiles.merge');
+
         foreach ($this->sources as $collection => $source) {
             if (! isset($records[$collection])) {
+                continue;
+            }
+
+            if ($merge === 'filled' && ! $this->hasStandardField($source, $records[$collection])) {
                 continue;
             }
 
@@ -327,12 +335,12 @@ class Profiles
 
                 // Whole record: only the first source's fields. Per field:
                 // the first source that sets each one.
-                if ($chosen === $source || (config('atp-appview.profiles.merge') === 'field' && ($profile[$field] ?? null) === null)) {
+                if ($chosen === $source || ($merge === 'field' && ($profile[$field] ?? null) === null)) {
                     $profile[$field] = $value;
                 }
             }
 
-            if (config('atp-appview.profiles.merge') !== 'field') {
+            if ($merge !== 'field') {
                 break;
             }
         }
@@ -348,6 +356,22 @@ class Profiles
         }
 
         return [...$profile, ...$chosen->extra($records[$chosen->collection])];
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    protected function hasStandardField(ProfileSource $source, array $record): bool
+    {
+        foreach (self::STANDARD as $field) {
+            $value = $source->standard($record, $field);
+
+            if ($value !== null && (! is_string($value) || trim($value) !== '')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function cacheKey(string $did, ProfileSource $source): string

@@ -163,7 +163,7 @@ On Postgres with 290,000 records, 1.28 million values take 300 MB with their ind
 
 ## Profiles
 
-`Profiles` turns accounts into profiles for `Author` and anything else that shows people. Sources are tried in order, and the first with a record for the account is its profile, empty fields and all, so one app's profile never borrows another's bio. Set `profiles.merge` to `field` to fill each standard field from the first source that has it instead.
+`Profiles` turns accounts into profiles for `Author` and anything else that shows people. Sources are tried in order, and the first with a record for the account is its profile, empty fields and all, so one app's profile never borrows another's bio. Set `profiles.merge` to `field` to fill each standard field from the first source that has it instead, or to `filled` to pass over a record with no standard field set, so an empty profile falls back to the next source whole.
 
 ```php
 // config/atp-appview/profiles.php
