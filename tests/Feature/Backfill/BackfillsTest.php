@@ -373,6 +373,43 @@ class BackfillsTest extends TestCase
         $this->assertStringContainsString("Check that it is in Tap's collection filters", $backfill->error);
     }
 
+    /**
+     * After a move to Jetstream nothing drains Tap's outbox, and live records
+     * keep moving the last delivery, so the backfill used to run forever.
+     */
+    public function test_a_tap_backfill_ends_once_ingest_no_longer_reads_from_tap(): void
+    {
+        Event::fake([BackfillFinished::class]);
+        $this->markKnown();
+        $backfill = $this->backfillWith(['did:plc:a' => now()->subMinute(), 'did:plc:never' => null]);
+        $backfill->update(['last_delivery_at' => now()]);
+        $this->outbox = 5;
+
+        config(['atp-appview.ingest.source' => 'jetstream']);
+        $this->backfills()->work();
+
+        $backfill->refresh();
+        $this->assertSame(Backfill::FAILED, $backfill->status);
+        $this->assertStringContainsString('1 of 2 repos had delivered', $backfill->error);
+        $this->assertStringContainsString('appview:backfill '.self::READS, $backfill->error);
+        $this->assertSame([], $this->tapCalls('/'), 'Tap is not asked anything.');
+        Event::assertDispatched(BackfillFinished::class, fn ($e) => $e->backfill->is($backfill));
+    }
+
+    public function test_a_tap_backfill_every_repo_delivered_finishes_once_ingest_no_longer_reads_from_tap(): void
+    {
+        $this->markKnown();
+        $backfill = $this->backfillWith(['did:plc:a' => now(), 'did:plc:b' => now()]);
+        $backfill->update(['last_delivery_at' => now()]);
+
+        config(['atp-appview.ingest.source' => 'jetstream']);
+        $this->backfills()->work();
+
+        $backfill->refresh();
+        $this->assertSame(Backfill::FINISHED, $backfill->status);
+        $this->assertNull($backfill->error);
+    }
+
     public function test_progress_puts_running_backfills_first_least_far_along_first(): void
     {
         $finished = $this->backfillWith(['did:plc:f' => now()], self::POSTS);
