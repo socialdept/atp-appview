@@ -591,6 +591,13 @@ class Backfills
 
         $total = (clone $repos)->count();
         $delivered = (clone $repos)->whereNotNull('delivered_at')->count();
+
+        if (self::reconciles()) {
+            $this->abandon($backfill, $total, $delivered);
+
+            return;
+        }
+
         $last = Carbon::parse($backfill->last_delivery_at ?? $backfill->started_at, 'UTC');
 
         $wait = $delivered < $total
@@ -610,6 +617,24 @@ class Backfills
         $backfill->update([
             'status' => $failed ? Backfill::FAILED : Backfill::FINISHED,
             'error' => $failed ? "Tap delivered nothing for {$backfill->collection}. Check that it is in Tap's collection filters, then run appview:backfill again." : null,
+            'finished_at' => Carbon::now('UTC'),
+        ]);
+
+        event(new BackfillFinished($backfill));
+    }
+
+    /**
+     * End a backfill handed to Tap once records come from somewhere else. Tap
+     * no longer delivers to the app, so its outbox never reads as drained and
+     * live records keep the backfill from going quiet.
+     */
+    protected function abandon(Backfill $backfill, int $total, int $delivered): void
+    {
+        $complete = $delivered === $total;
+
+        $backfill->update([
+            'status' => $complete ? Backfill::FINISHED : Backfill::FAILED,
+            'error' => $complete ? null : "Ingest no longer reads from Tap, and {$delivered} of {$total} repos had delivered. Run appview:backfill {$backfill->collection} again to read them from their PDSes.",
             'finished_at' => Carbon::now('UTC'),
         ]);
 
