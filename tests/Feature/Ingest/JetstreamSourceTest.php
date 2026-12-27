@@ -114,10 +114,22 @@ class JetstreamSourceTest extends TestCase
         $this->assertSame(2, Record::query()->count(), 'Both streams index into the same tables.');
     }
 
+    public function test_a_classic_stream_reads_a_v1_instance(): void
+    {
+        if (! class_exists(\SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream::class)) {
+            $this->markTestSkipped('Needs an atp-signals release with ClassicJetstreamStream.');
+        }
+
+        $source = $this->source()->following('wss://jetstream.other.example', 'other', classic: true);
+
+        $this->assertInstanceOf(\SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream::class, $source->stream());
+        $this->assertStringStartsWith('wss://jetstream.other.example/subscribe?', $source->stream()->url(null));
+    }
+
     public function test_the_command_refuses_a_url_without_a_name(): void
     {
         $this->artisan('appview:jetstream', ['--url' => 'wss://jetstream.other.example'])
-            ->expectsOutputToContain('--url needs --name')
+            ->expectsOutputToContain('--url and --classic need --name')
             ->assertFailed();
     }
 

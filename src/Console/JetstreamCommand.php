@@ -8,6 +8,7 @@ use SocialDept\AtpAppview\Ingest\Cursors;
 use SocialDept\AtpAppview\Ingest\DeployedConfig;
 use SocialDept\AtpAppview\Ingest\Heartbeats;
 use SocialDept\AtpAppview\Ingest\Jetstream\JetstreamSource;
+use SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream;
 use SocialDept\AtpSignals\Jetstream\JetstreamStream;
 
 class JetstreamCommand extends Command
@@ -16,6 +17,7 @@ class JetstreamCommand extends Command
                             {--from-live : Forget the saved cursor and start at the live tip}
                             {--url= : Follow this Jetstream instance instead of atp-appview.ingest.jetstream.url, needs --name}
                             {--name= : Name of this stream, which keeps its cursor and heartbeat apart from the main stream}
+                            {--classic : The instance runs classic (v1) Jetstream, needs --name}
                             {--max-time=0 : Seconds to run before exiting, 0 for no limit}
                             {--max-batches=0 : Batches to handle before exiting, 0 for no limit}
                             {--memory=128 : Megabytes of memory to allow before exiting, 0 for no limit}';
@@ -33,8 +35,14 @@ class JetstreamCommand extends Command
         $url = $this->option('url');
         $name = $this->option('name');
 
-        if (is_string($url) && $url !== '' && ! (is_string($name) && $name !== '')) {
-            $this->components->error('--url needs --name, so the stream keeps a cursor of its own.');
+        if (((is_string($url) && $url !== '') || $this->option('classic')) && ! (is_string($name) && $name !== '')) {
+            $this->components->error('--url and --classic need --name, so the stream keeps a cursor of its own.');
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('classic') && ! class_exists(ClassicJetstreamStream::class)) {
+            $this->components->error('--classic needs socialdept/atp-signals with ClassicJetstreamStream: composer update socialdept/atp-signals');
 
             return self::FAILURE;
         }
@@ -42,7 +50,7 @@ class JetstreamCommand extends Command
         $source = $this->laravel->make(JetstreamSource::class);
 
         if (is_string($name) && $name !== '') {
-            $source->following(is_string($url) && $url !== '' ? $url : $source->url(), $name);
+            $source->following(is_string($url) && $url !== '' ? $url : $source->url(), $name, (bool) $this->option('classic'));
         }
 
         if ($this->option('from-live')) {

@@ -20,6 +20,7 @@ use SocialDept\AtpAppview\Ingest\IngestBuffer;
 use SocialDept\AtpAppview\Ingest\IngestStats;
 use SocialDept\AtpAppview\Ingest\TapConsumer;
 use SocialDept\AtpSignals\Events\SignalEvent;
+use SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream;
 use SocialDept\AtpSignals\Jetstream\JetstreamStream;
 use Throwable;
 
@@ -70,6 +71,8 @@ class JetstreamSource
 
     protected ?string $name = null;
 
+    protected bool $classic = false;
+
     /**
      * @param  array<int, BatchHandler>  $handlers
      */
@@ -90,12 +93,14 @@ class JetstreamSource
 
     /**
      * Follow another Jetstream instance under a name of its own, so its cursor
-     * and heartbeat never mix with the main stream's. Call before run().
+     * and heartbeat never mix with the main stream's. Classic is for an
+     * instance still on v1 Jetstream. Call before run().
      */
-    public function following(string $url, string $name): static
+    public function following(string $url, string $name, bool $classic = false): static
     {
         $this->url = $url;
         $this->name = $name;
+        $this->classic = $classic;
         $this->stream = null;
 
         return $this;
@@ -127,7 +132,9 @@ class JetstreamSource
      */
     public function stream(): JetstreamStream
     {
-        return $this->stream ??= new JetstreamStream($this->url, $this->collections, [], ['commit', 'identity', 'account'], $this->batchSize);
+        $class = $this->classic ? ClassicJetstreamStream::class : JetstreamStream::class;
+
+        return $this->stream ??= new $class($this->url, $this->collections, [], ['commit', 'identity', 'account'], $this->batchSize);
     }
 
     /**

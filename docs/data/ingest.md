@@ -81,7 +81,7 @@ To follow a second Jetstream instance beside the main one, such as a local test 
 php artisan appview:jetstream --url=wss://jetstream.example.internal/subscribe --name=local
 ```
 
-The name keeps its cursor and heartbeat apart from the main stream's, and its records land in the same index. The status page reports only the main stream.
+The name keeps its cursor and heartbeat apart from the main stream's, and its records land in the same index. The status page reports only the main stream. Add `--classic` for an instance still on classic (v1) Jetstream, which needs a `socialdept/atp-signals` release with `ClassicJetstreamStream`.
 
 - **One stream** follows `ingest.collections` and `ingest.companions`, with identity and account events.
 - **Which repos count.** Jetstream cannot know which repos the app follows, so the app decides. A record in one of the app's own collections counts from any repo, and adds that repo, whose handle and PDS are then looked up in the queue (`ResolveIdentity`). A companion record, an identity change or an account change counts only for a repo the index already knows. The set of known repos is held in memory and reread every `ingest.jetstream.known_refresh` seconds (60).
