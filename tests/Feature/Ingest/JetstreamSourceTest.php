@@ -99,6 +99,40 @@ class JetstreamSourceTest extends TestCase
         $this->assertSame(13, app(Cursors::class)->get(JetstreamSource::CURSOR));
     }
 
+    public function test_a_named_stream_keeps_its_own_cursor(): void
+    {
+        $main = $this->source();
+        $main->handle([$this->commit(10, self::ALICE, self::POST, 'p1')], 10);
+
+        $other = $this->source()->following('wss://jetstream.other.example', 'other');
+        $other->handle([$this->commit(3, self::ALICE, self::POST, 'p2')], 3);
+
+        $this->assertSame('wss://jetstream.other.example', $other->url());
+        $this->assertSame('jetstream:other', $other->cursorName());
+        $this->assertSame(10, app(Cursors::class)->get(JetstreamSource::CURSOR), 'A second stream never moves the main cursor.');
+        $this->assertSame(3, app(Cursors::class)->get('jetstream:other'));
+        $this->assertSame(2, Record::query()->count(), 'Both streams index into the same tables.');
+    }
+
+    public function test_a_classic_stream_reads_a_v1_instance(): void
+    {
+        if (! class_exists(\SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream::class)) {
+            $this->markTestSkipped('Needs an atp-signals release with ClassicJetstreamStream.');
+        }
+
+        $source = $this->source()->following('wss://jetstream.other.example', 'other', classic: true);
+
+        $this->assertInstanceOf(\SocialDept\AtpSignals\Jetstream\ClassicJetstreamStream::class, $source->stream());
+        $this->assertStringStartsWith('wss://jetstream.other.example/subscribe?', $source->stream()->url(null));
+    }
+
+    public function test_the_command_refuses_a_url_without_a_name(): void
+    {
+        $this->artisan('appview:jetstream', ['--url' => 'wss://jetstream.other.example'])
+            ->expectsOutputToContain('--url and --classic need --name')
+            ->assertFailed();
+    }
+
     public function test_companions_identities_and_accounts_count_only_for_repos_the_index_knows(): void
     {
         $mapped = $this->source()->map([

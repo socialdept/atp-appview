@@ -28,7 +28,15 @@ trait BeatsHeart
      */
     public function heartbeat(): void
     {
-        $this->heartbeats?->beat(self::HEARTBEAT, $this->heartbeatState());
+        $this->heartbeats?->beat($this->heartbeatName(), $this->heartbeatState());
+    }
+
+    /**
+     * The process name the heartbeat is written under.
+     */
+    protected function heartbeatName(): string
+    {
+        return self::HEARTBEAT;
     }
 
     protected function startHeartbeat(LoopInterface $loop): void
