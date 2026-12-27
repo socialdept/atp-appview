@@ -75,6 +75,14 @@ ATP_APPVIEW_JETSTREAM_URL=wss://jetstream.us-east.bsky.network
 
 `ingest.source` tells the status page and the admin panel which source to report on, and has backfills read repos from their PDSes rather than through Tap.
 
+To follow a second Jetstream instance beside the main one, such as a local test network, run another process with its address and a name:
+
+```bash
+php artisan appview:jetstream --url=wss://jetstream.example.internal/subscribe --name=local
+```
+
+The name keeps its cursor and heartbeat apart from the main stream's, and its records land in the same index. The status page reports only the main stream.
+
 - **One stream** follows `ingest.collections` and `ingest.companions`, with identity and account events.
 - **Which repos count.** Jetstream cannot know which repos the app follows, so the app decides. A record in one of the app's own collections counts from any repo, and adds that repo, whose handle and PDS are then looked up in the queue (`ResolveIdentity`). A companion record, an identity change or an account change counts only for a repo the index already knows. The set of known repos is held in memory and reread every `ingest.jetstream.known_refresh` seconds (60).
 - **Identities.** Jetstream sends a handle change and an account's status as separate events, where Tap sends both together, so each is combined with what the index holds. A handle change never brings a taken down account back.

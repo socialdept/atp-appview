@@ -40,6 +40,10 @@ use Throwable;
  * Jetstream checks commit signatures upstream, so records are as trusted as
  * the Jetstream instance. Backfill is not part of this: it follows from the
  * moment the cursor starts.
+ *
+ * An app can follow more than one instance, for example a network of its own
+ * beside the main one. Each extra stream gets a name with following(), which
+ * keeps its cursor and heartbeat apart from the main stream's.
  */
 class JetstreamSource
 {
@@ -64,6 +68,8 @@ class JetstreamSource
     /** @var array<int, string> */
     protected array $collections;
 
+    protected ?string $name = null;
+
     /**
      * @param  array<int, BatchHandler>  $handlers
      */
@@ -80,6 +86,40 @@ class JetstreamSource
     ) {
         $this->buffer = new IngestBuffer($handlers, fn () => null, PHP_INT_MAX, $maxAttempts, blocklist: $blocklist, stats: $stats, failedDeliveries: $failedDeliveries);
         $this->collections = array_values(array_unique([...Collections::followed(), ...Collections::companions()]));
+    }
+
+    /**
+     * Follow another Jetstream instance under a name of its own, so its cursor
+     * and heartbeat never mix with the main stream's. Call before run().
+     */
+    public function following(string $url, string $name): static
+    {
+        $this->url = $url;
+        $this->name = $name;
+        $this->stream = null;
+
+        return $this;
+    }
+
+    /**
+     * The key this stream's cursor is saved under.
+     */
+    public function cursorName(): string
+    {
+        return $this->name === null ? self::CURSOR : self::CURSOR.':'.$this->name;
+    }
+
+    /**
+     * The address this source reads.
+     */
+    public function url(): string
+    {
+        return $this->url;
+    }
+
+    protected function heartbeatName(): string
+    {
+        return $this->name === null ? self::HEARTBEAT : self::HEARTBEAT.':'.$this->name;
     }
 
     /**
@@ -117,7 +157,7 @@ class JetstreamSource
             ->onBatch(fn (array $events, ?int $seq) => $this->handle($events, $seq))
             ->onInfo(fn (string $name, ?string $message) => Log::warning('[atp-appview] Jetstream advisory', ['name' => $name, 'message' => $message]))
             ->onError(fn (Throwable $e) => $this->failed($e))
-            ->start(fn () => $this->cursors->get(self::CURSOR));
+            ->start(fn () => $this->cursors->get($this->cursorName()));
     }
 
     /**
@@ -154,7 +194,7 @@ class JetstreamSource
             $this->buffer->flush();
 
             if ($seq !== null) {
-                $this->cursors->set(self::CURSOR, $seq);
+                $this->cursors->set($this->cursorName(), $seq);
             }
         });
 
